@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +40,7 @@ import dev.sweetlogostudio.app.data.model.BootAnimEntry
 import dev.sweetlogostudio.app.data.model.LogoEntry
 import dev.sweetlogostudio.app.ui.component.AnimLoopPlayer
 import dev.sweetlogostudio.app.ui.component.motion.Skeleton
+import dev.sweetlogostudio.app.ui.motion.iosEaseInOut
 import dev.sweetlogostudio.app.ui.theme.AppDimens
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
 import dev.sweetlogostudio.app.ui.viewmodel.MainViewModel
@@ -107,18 +110,40 @@ internal fun AnimShowcase(
         if (anim == null) {
             Text("Stock animation", fontSize = 15.sp, color = palette.textSecondary, textAlign = TextAlign.Center)
         } else {
+            var loading by remember(anim.id, anim.sha256, playing) { mutableStateOf(true) }
+            var fallbackBmp by remember(anim.id, anim.sha256) { mutableStateOf<Bitmap?>(null) }
             val frames by produceState<List<java.io.File>>(emptyList(), anim.id, anim.sha256, playing) {
-                if (!playing) { value = emptyList(); return@produceState }
+                if (!playing) {
+                    loading = false
+                    value = emptyList()
+                    return@produceState
+                }
+                loading = true
                 val dir = viewModel.animFramesDir(anim)
-                value = dir?.listFiles { f -> f.isFile && f.name.startsWith("f_") }
+                val list = dir?.listFiles { f -> f.isFile && f.name.startsWith("f_") }
                     ?.sortedBy { it.name }.orEmpty()
+                if (list.isEmpty()) {
+                    fallbackBmp = viewModel.loadAnimPreviewBitmap(anim)
+                }
+                loading = false
+                value = list
             }
-            AnimLoopPlayer(
-                frames = frames,
-                fps = anim.fps.coerceAtLeast(1),
-                modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop,
-            )
+            when {
+                frames.isNotEmpty() -> AnimLoopPlayer(
+                    frames = frames,
+                    fps = anim.fps.coerceAtLeast(1),
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                fallbackBmp != null -> Image(
+                    bitmap = fallbackBmp!!.asImageBitmap(),
+                    contentDescription = anim.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                loading -> Skeleton(Modifier.matchParentSize())
+                else -> Text(anim.name, fontSize = 14.sp, color = palette.textSecondary, textAlign = TextAlign.Center)
+            }
         }
     }
 }

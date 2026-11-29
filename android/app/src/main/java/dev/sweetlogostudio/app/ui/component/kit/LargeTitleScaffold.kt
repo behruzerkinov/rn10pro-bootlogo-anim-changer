@@ -87,16 +87,17 @@ fun LargeTitleScaffold(
                             Modifier
                                 .fillMaxWidth()
                                 .height(blockHeight)
-                                .padding(horizontal = AppDimens.PageMargin, vertical = 12.dp),
-                            contentAlignment = Alignment.BottomStart,
+                                .padding(horizontal = AppDimens.PageMargin, vertical = 16.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = title,
                                 fontSize = 34.sp,
                                 lineHeight = 41.sp,
                                 letterSpacing = (-0.4).sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.Normal,
                                 color = palette.textPrimary,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.graphicsLayer { alpha = 1f - collapse },
@@ -107,7 +108,7 @@ fun LargeTitleScaffold(
                 }
             },
             overlay = {
-                // Top bar: page-coloured veil and small title fade in as the header collapses.
+                // Top bar: page-coloured veil and centered small title fade in smoothly as the header collapses.
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -141,12 +142,15 @@ fun LargeTitleScaffold(
                     }
                     Text(
                         text = title,
-                        fontSize = 17.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.graphicsLayer { alpha = collapse },
+                        modifier = Modifier.graphicsLayer {
+                            alpha = collapse
+                            translationY = (1f - collapse) * 6.dp.toPx()
+                        },
                     )
                 }
             },

@@ -79,6 +79,7 @@ import dev.sweetlogostudio.app.data.model.StepItem
 import dev.sweetlogostudio.app.data.model.StepStatus
 import dev.sweetlogostudio.app.data.model.StudioEditorState
 import dev.sweetlogostudio.app.ui.component.rememberIsStarted
+import dev.sweetlogostudio.app.ui.theme.LocalMonoFontFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -424,7 +425,7 @@ fun StudioScreen(
                             Text(
                                 text = "${formatDurationMs(studio.frameTimeMs)} / ${formatDurationMs(studio.durationMs)}",
                                 style = MaterialTheme.typography.labelMedium,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = LocalMonoFontFamily.current,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -727,7 +728,7 @@ private fun LabeledSlider(
             Text(
                 text = valueText,
                 style = MaterialTheme.typography.labelMedium,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = LocalMonoFontFamily.current,
                 color = MaterialTheme.colorScheme.primary
             )
         }

@@ -107,13 +107,34 @@ internal fun SettingsRow(
     destructive: Boolean = false,
     trailing: @Composable (() -> Unit)? = null,
 ) {
+    SettingsRow(
+        leading = { IconTile(icon) },
+        title = title,
+        modifier = modifier,
+        subtitle = subtitle,
+        onClick = onClick,
+        destructive = destructive,
+        trailing = trailing,
+    )
+}
+
+@Composable
+internal fun SettingsRow(
+    leading: @Composable () -> Unit,
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+    destructive: Boolean = false,
+    trailing: @Composable (() -> Unit)? = null,
+) {
     val palette = LocalAppPalette.current
     AppRow(
         title = title,
         trailing = trailing,
         onClick = onClick,
         modifier = modifier,
-        leading = { IconTile(icon) },
+        leading = leading,
         subtitle = subtitle,
         titleColor = if (destructive) palette.destructive else Color.Unspecified,
     )

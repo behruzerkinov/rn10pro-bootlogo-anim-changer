@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +49,7 @@ fun AppRow(
     leading: @Composable (() -> Unit)? = null,
     subtitle: String? = null,
     titleColor: Color = Color.Unspecified,
+    titleFontFamily: FontFamily? = null,
 ) {
     val palette = LocalAppPalette.current
     val interaction = remember { MutableInteractionSource() }
@@ -75,6 +77,7 @@ fun AppRow(
             Text(
                 text = title,
                 fontSize = 16.sp,
+                fontFamily = titleFontFamily,
                 color = if (titleColor == Color.Unspecified) palette.textPrimary else titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

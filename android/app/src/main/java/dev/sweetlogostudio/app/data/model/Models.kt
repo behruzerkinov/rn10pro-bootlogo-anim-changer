@@ -47,8 +47,26 @@ enum class PillKind {
 data class AppSettings(
     val liquidGlass: Boolean = true,
     val nativeBlur: Boolean = true,
-    val themeMode: ThemeMode = ThemeMode.System
+    val themeMode: ThemeMode = ThemeMode.System,
+    val fontChoice: FontChoice = FontChoice.Inter,
 )
+
+/** Selectable UI font family; defaults to [Inter]. */
+enum class FontChoice(val label: String) {
+    Inter("Inter"),
+    JetBrainsSans("JetBrains Sans"),
+    OpenSans("Open Sans"),
+    HarmonyOsSans("HarmonyOS Sans"),
+    GoogleSans("Google Sans"),
+    Poppins("Poppins"),
+    Roboto("Roboto"),
+    RobotoCondensed("Roboto Condensed"),
+    UbuntuSans("Ubuntu Sans"),
+}
+
+/** Maps a persisted enum name back to a [FontChoice]; unknown or missing values fall back to Inter. */
+fun fontChoiceFromStored(name: String?): FontChoice =
+    FontChoice.entries.firstOrNull { it.name == name } ?: FontChoice.Inter
 
 /** User's light/dark choice; [System] follows the device setting. */
 enum class ThemeMode { Light, Dark, System }

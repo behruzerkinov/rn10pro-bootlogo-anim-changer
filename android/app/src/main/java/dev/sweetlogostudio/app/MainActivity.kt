@@ -190,7 +190,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
     }
 
     val darkTheme = resolveDarkTheme(appSettings.themeMode, isSystemInDarkTheme())
-    SweetTheme(darkTheme = darkTheme) { LaunchMotion(ready = !uiState.loading) {
+    SweetTheme(darkTheme = darkTheme, fontChoice = appSettings.fontChoice) { LaunchMotion(ready = !uiState.loading) {
         // Records the root tab pager only; provided to the dock slot alone (never app-wide), so
         // surfaces elsewhere can't sample root content that isn't behind them.
         val backdrop = rememberLayerBackdrop()
@@ -285,8 +285,6 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                     if (pageTab != MainTab.Settings) StudioTopBar(
                                         title = pageTab.label,
                                         deviceInfo = uiState.deviceInfo,
-                                        onDeviceChipClick = { nav = nav.selectTab(MainTab.Settings) },
-                                        onThemeClick = { nav = nav.push(Route.Credits) }
                                     )
 
                                     Box(
@@ -299,7 +297,9 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                                 active = nav.tab == pageTab,
                                                 state = uiState,
                                                 viewModel = viewModel,
-                                                contentPadding = dockContentPadding
+                                                contentPadding = dockContentPadding,
+                                                onOpenLogo = { nav = nav.push(Route.LogoLibrary) },
+                                                onOpenAnim = { nav = nav.push(Route.AnimLibrary) },
                                             )
 
                                             MainTab.Logo -> LogoTabScreen(
@@ -319,6 +319,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                             MainTab.Settings -> SettingsScreen(
                                                 settings = appSettings,
                                                 onThemeMode = viewModel::setThemeMode,
+                                                onFontChoice = viewModel::setFontChoice,
                                                 onLiquidGlass = viewModel::setLiquidGlass,
                                                 onNativeBlur = viewModel::setNativeBlur,
                                                 onOpenBackupRestore = { nav = nav.push(Route.BackupRestore) },

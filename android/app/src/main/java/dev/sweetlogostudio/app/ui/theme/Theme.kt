@@ -8,7 +8,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,14 +18,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import dev.sweetlogostudio.app.data.model.FontChoice
 import top.yukonga.miuix.kmp.blur.Backdrop
 
 /** Shared [Backdrop] captured by the root screen container for Liquid Glass blur surfaces. */
@@ -38,18 +43,24 @@ object AppColors {
 /** Active iOS design-system palette, provided by [SweetTheme]. */
 val LocalAppPalette = staticCompositionLocalOf { LightPalette }
 
-private val AppTypography = Typography(
-    displayLarge = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineHeight = 41.sp),
-    headlineLarge = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineHeight = 41.sp),
-    headlineMedium = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.sp),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.sp),
-    titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp),
-    bodyLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp),
-    bodySmall = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp),
-    labelMedium = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp),
-    labelSmall = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp),
+/** Active UI font family, provided by [SweetTheme]. */
+val LocalFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
+
+/** Ubuntu Mono font family for terminal and log UIs. */
+val LocalMonoFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
+
+private fun typographyFor(family: FontFamily) = Typography(
+    displayLarge = TextStyle(fontFamily = family, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 41.sp, fontFeatureSettings = "tnum"),
+    headlineLarge = TextStyle(fontFamily = family, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 41.sp, fontFeatureSettings = "tnum"),
+    headlineMedium = TextStyle(fontFamily = family, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 25.sp, fontFeatureSettings = "tnum"),
+    titleLarge = TextStyle(fontFamily = family, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 25.sp, fontFeatureSettings = "tnum"),
+    titleMedium = TextStyle(fontFamily = family, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
+    bodyLarge = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
+    bodyMedium = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
+    bodySmall = TextStyle(fontFamily = family, fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
+    labelLarge = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
+    labelMedium = TextStyle(fontFamily = family, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
+    labelSmall = TextStyle(fontFamily = family, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
 )
 
 private val AppShapes = Shapes(
@@ -58,18 +69,35 @@ private val AppShapes = Shapes(
     large = RoundedCornerShape(28.dp),
 )
 
-/** iOS design-system theme following the system light/dark setting; no dynamic colour. */
+/** iOS + Linear design-system theme; follows theme mode and selected [FontChoice], no dynamic colour. */
 @Composable
-fun SweetTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun SweetTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    fontChoice: FontChoice = FontChoice.Inter,
+    content: @Composable () -> Unit,
+) {
     val palette = if (darkTheme) DarkPalette else LightPalette
+    val fontFamily = remember(fontChoice) { fontFamilyFor(fontChoice) }
+    val typography = remember(fontFamily) { typographyFor(fontFamily) }
     SystemBarAppearanceEffect(darkTheme = darkTheme, windowBackground = palette.page)
-    CompositionLocalProvider(LocalAppPalette provides palette) {
+    CompositionLocalProvider(
+        LocalAppPalette provides palette,
+        LocalFontFamily provides fontFamily,
+        LocalMonoFontFamily provides UbuntuMonoFontFamily,
+    ) {
         MaterialTheme(
             colorScheme = materialSchemeOf(palette, darkTheme),
-            typography = AppTypography,
+            typography = typography,
             shapes = AppShapes,
-            content = content,
-        )
+        ) {
+            ProvideTextStyle(
+                value = LocalTextStyle.current.copy(
+                    fontFamily = fontFamily,
+                    fontFeatureSettings = "tnum",
+                ),
+                content = content,
+            )
+        }
     }
 }
 

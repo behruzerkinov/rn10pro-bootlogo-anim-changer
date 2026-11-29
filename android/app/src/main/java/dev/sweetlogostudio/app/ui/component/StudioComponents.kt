@@ -45,10 +45,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -93,40 +93,20 @@ private val StatusAmber = Color(0xFFFCD34D)
 private val StatusRed = Color(0xFFF28B82)
 
 /**
- * Editorial top masthead displaying the SL monogram, animated screen title, verified device
- * subtitle, clickable hardware status chip, and appearance/credits action button.
+ * Minimal Linear/iOS-style top bar with the brush mark and animated screen title.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StudioTopBar(
     title: String,
     deviceInfo: DeviceInfo,
-    onDeviceChipClick: () -> Unit,
-    onThemeClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dotColor = when {
-        deviceInfo.dryRun || deviceInfo.demoMode -> StatusAmber
-        deviceInfo.backupOk && deviceInfo.rootAvailable -> StatusGreen
-        deviceInfo.rootAvailable -> StatusAmber
-        else -> StatusRed
-    }
-
-    val subtitle = buildString {
-        append(deviceInfo.effectiveDevice)
-        append(" · ")
-        when {
-            deviceInfo.demoMode -> append("demo")
-            deviceInfo.dryRun -> append("dry run")
-            deviceInfo.backupOk -> append("verified")
-            deviceInfo.rootAvailable -> append("ready")
-            else -> append("no root")
-        }
-    }
+    val palette = dev.sweetlogostudio.app.ui.theme.LocalAppPalette.current
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+        color = palette.page.copy(alpha = 0.94f),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -135,143 +115,54 @@ fun StudioTopBar(
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                val badgeShape = RoundedCornerShape(10.dp)
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(badgeShape)
+                        .background(palette.ink)
+                        .border(
+                            width = 0.5.dp,
+                            color = palette.hairline,
+                            shape = badgeShape,
+                        ),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    val monogramShape = RoundedCornerShape(12.dp)
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(monogramShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.primaryContainer,
-                                        MaterialTheme.colorScheme.primary,
-                                        MaterialTheme.colorScheme.tertiary,
-                                    ),
-                                ),
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                color = Color.White.copy(alpha = 0.35f),
-                                shape = monogramShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "SL",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            letterSpacing = (-0.5).sp,
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(1.dp),
-                    ) {
-                        val titleSlideSpec = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
-                        val titleFadeSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                        AnimatedContent(
-                            targetState = title,
-                            transitionSpec = {
-                                (slideInVertically(titleSlideSpec) { it / 3 } +
-                                    fadeIn(titleFadeSpec)) togetherWith
-                                    fadeOut(titleFadeSpec)
-                            },
-                            label = "topBarTitle",
-                        ) { targetTitle ->
-                            Text(
-                                text = targetTitle,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Brush,
+                        contentDescription = "Sweet Logo Studio",
+                        tint = palette.onInk,
+                        modifier = Modifier.size(17.dp),
+                    )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Surface(
-                        onClick = onDeviceChipClick,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(
-                            width = 0.8.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                        ),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .background(dotColor.copy(alpha = 0.22f), CircleShape),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .background(dotColor, CircleShape),
-                                )
-                            }
-                            Text(
-                                text = deviceInfo.effectiveDevice,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
-
-                    Surface(
-                        onClick = onThemeClick,
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
-                        border = BorderStroke(
-                            width = 0.8.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-                        ),
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Palette,
-                                contentDescription = "Appearance & Credits",
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                    }
+                val titleSlideSpec = dev.sweetlogostudio.app.ui.motion.iosEaseInOut<IntOffset>(240)
+                val titleFadeSpec = dev.sweetlogostudio.app.ui.motion.iosEaseInOut<Float>(200)
+                AnimatedContent(
+                    targetState = title,
+                    transitionSpec = {
+                        (slideInVertically(titleSlideSpec) { it / 4 } +
+                            fadeIn(titleFadeSpec)) togetherWith
+                            fadeOut(titleFadeSpec)
+                    },
+                    label = "topBarTitle",
+                ) { targetTitle ->
+                    Text(
+                        text = targetTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
             HorizontalDivider(
                 thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                color = palette.hairline,
             )
         }
     }

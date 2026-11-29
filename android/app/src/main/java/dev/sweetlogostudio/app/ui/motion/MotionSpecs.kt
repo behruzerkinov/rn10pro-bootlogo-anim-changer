@@ -2,6 +2,8 @@ package dev.sweetlogostudio.app.ui.motion
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.tween
 import kotlin.math.pow
 
 const val PLUS_EXPAND_MS = 350
@@ -9,6 +11,13 @@ const val PLUS_COLLAPSE_MS = 290
 const val TAB_EXIT_MS = 160
 
 val DecelerateEasing: Easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** Custom iOS-style ease-in-out curve for state, sheet, and component transitions. */
+val IosEaseInOut: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+
+/** Standard iOS-style ease-in-out tween spec. */
+fun <T> iosEaseInOut(durationMs: Int = 260): TweenSpec<T> =
+    tween(durationMillis = durationMs, easing = IosEaseInOut)
 
 private const val PLUS_START_SCALE = 0.37f
 private const val TAB_EXIT_OFFSET = -0.70f
