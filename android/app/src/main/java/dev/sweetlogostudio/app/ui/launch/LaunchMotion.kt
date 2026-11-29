@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -85,13 +86,16 @@ fun LaunchMotion(
 
     ProvideShimmerClock {
         Box(Modifier.fillMaxSize()) {
+            val reveal = contentReveal(elapsed.longValue)
+            // Brief 0.05s subtle blur as the app appears behind the auto-swiping launch screen.
+            val revealBlurDp = if (played) 0.dp else ((1f - (reveal / 0.25f).coerceIn(0f, 1f)) * 8f).dp
             Box(
                 Modifier
                     .fillMaxSize()
+                    .then(if (revealBlurDp > 0.2.dp) Modifier.blur(revealBlurDp) else Modifier)
                     .graphicsLayer {
-                        val reveal = contentReveal(elapsed.longValue)
-                        alpha = reveal
-                        val s = lerp(CONTENT_START_SCALE, 1f, reveal)
+                        alpha = if (played) 1f else reveal
+                        val s = lerp(CONTENT_START_SCALE, 1f, if (played) 1f else reveal)
                         scaleX = s
                         scaleY = s
                     }
@@ -118,28 +122,37 @@ private fun LaunchOverlay(elapsed: MutableLongState) {
     val ms = elapsed.longValue
     val phase = launchPhase(ms)
     val p = phaseProgress(ms)
+    val expandEased = ExpandEasing.transform(p)
     val overlayAlpha = when (phase) {
         LaunchPhase.Draw, LaunchPhase.Hold -> 1f
-        LaunchPhase.Expand -> 1f - ExpandEasing.transform(p)
+        LaunchPhase.Expand -> 1f - expandEased
         LaunchPhase.Done -> 0f
     }
+    val swipeUpFraction = when (phase) {
+        LaunchPhase.Draw, LaunchPhase.Hold -> 0f
+        LaunchPhase.Expand -> -expandEased
+        LaunchPhase.Done -> -1f
+    }
     val iconScale = when (phase) {
-        LaunchPhase.Draw -> lerp(0.72f, 1f, ExpandEasing.transform(p))
+        LaunchPhase.Draw -> lerp(0.84f, 1f, expandEased)
         LaunchPhase.Hold -> 1f
-        LaunchPhase.Expand -> lerp(1f, 1.35f, ExpandEasing.transform(p))
-        LaunchPhase.Done -> 1.35f
+        LaunchPhase.Expand -> lerp(1f, 0.92f, expandEased)
+        LaunchPhase.Done -> 0.92f
     }
     val iconAlpha = when (phase) {
-        LaunchPhase.Draw -> ExpandEasing.transform(p)
+        LaunchPhase.Draw -> expandEased
         LaunchPhase.Hold -> 1f
-        LaunchPhase.Expand -> 1f - ExpandEasing.transform(p)
+        LaunchPhase.Expand -> 1f - expandEased
         LaunchPhase.Done -> 0f
     }
     Box(
         Modifier
             .fillMaxSize()
             .clearAndSetSemantics { }
-            .graphicsLayer { alpha = overlayAlpha }
+            .graphicsLayer {
+                alpha = overlayAlpha
+                translationY = swipeUpFraction * size.height * 0.28f
+            }
             .background(palette.page),
         contentAlignment = Alignment.Center,
     ) {

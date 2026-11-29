@@ -28,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import dev.sweetlogostudio.app.data.model.FontChoice
 import top.yukonga.miuix.kmp.blur.Backdrop
 
 /** Shared [Backdrop] captured by the root screen container for Liquid Glass blur surfaces. */
@@ -73,15 +72,14 @@ private val AppShapes = Shapes(
     large = RoundedCornerShape(28.dp),
 )
 
-/** iOS + Linear design-system theme; follows theme mode and selected [FontChoice], no dynamic colour. */
+/** iOS + Structured/Polarsteps design-system theme; Inter UI font, no dynamic colour. */
 @Composable
 fun SweetTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    fontChoice: FontChoice = FontChoice.Inter,
     content: @Composable () -> Unit,
 ) {
     val palette = if (darkTheme) DarkPalette else LightPalette
-    val fontFamily = remember(fontChoice) { fontFamilyFor(fontChoice) }
+    val fontFamily = InterFontFamily
     val typography = remember(fontFamily) { typographyFor(fontFamily) }
     SystemBarAppearanceEffect(darkTheme = darkTheme, windowBackground = palette.page)
     CompositionLocalProvider(

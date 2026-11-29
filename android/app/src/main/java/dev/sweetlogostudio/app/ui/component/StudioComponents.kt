@@ -93,9 +93,8 @@ private val StatusAmber = Color(0xFFFCD34D)
 private val StatusRed = Color(0xFFF28B82)
 
 /**
- * Minimal Linear/iOS-style top bar with the brush mark and animated screen title.
+ * Minimal Structured/iOS-style glass/blur top bar with the bare brush icon and animated screen title.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StudioTopBar(
     title: String,
@@ -103,67 +102,49 @@ fun StudioTopBar(
     modifier: Modifier = Modifier,
 ) {
     val palette = dev.sweetlogostudio.app.ui.theme.LocalAppPalette.current
+    val shape = RoundedCornerShape(22.dp)
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = palette.page.copy(alpha = 0.94f),
+    dev.sweetlogostudio.app.ui.component.kit.AppSurface(
+        shape = shape,
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val badgeShape = RoundedCornerShape(10.dp)
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(badgeShape)
-                        .background(palette.ink)
-                        .border(
-                            width = 0.5.dp,
-                            color = palette.hairline,
-                            shape = badgeShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Brush,
-                        contentDescription = "Sweet Logo Studio",
-                        tint = palette.onInk,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
-
-                val titleSlideSpec = dev.sweetlogostudio.app.ui.motion.iosEaseInOut<IntOffset>(240)
-                val titleFadeSpec = dev.sweetlogostudio.app.ui.motion.iosEaseInOut<Float>(200)
-                AnimatedContent(
-                    targetState = title,
-                    transitionSpec = {
-                        (slideInVertically(titleSlideSpec) { it / 4 } +
-                            fadeIn(titleFadeSpec)) togetherWith
-                            fadeOut(titleFadeSpec)
-                    },
-                    label = "topBarTitle",
-                ) { targetTitle ->
-                    Text(
-                        text = targetTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = palette.hairline,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Brush,
+                contentDescription = "Sweet Logo Studio",
+                tint = palette.ink,
+                modifier = Modifier.size(21.dp),
             )
+
+            val titleSlideSpec = dev.sweetlogostudio.app.ui.motion.iosEaseInOut<IntOffset>(240)
+            val titleFadeSpec = dev.sweetlogostudio.app.ui.motion.iosEaseInOut<Float>(200)
+            AnimatedContent(
+                targetState = title,
+                transitionSpec = {
+                    (slideInVertically(titleSlideSpec) { it / 4 } +
+                        fadeIn(titleFadeSpec)) togetherWith
+                        fadeOut(titleFadeSpec)
+                },
+                label = "topBarTitle",
+            ) { targetTitle ->
+                Text(
+                    text = targetTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

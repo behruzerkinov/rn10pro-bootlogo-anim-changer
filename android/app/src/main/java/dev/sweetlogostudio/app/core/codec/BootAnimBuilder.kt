@@ -15,6 +15,8 @@ import dev.sweetlogostudio.app.core.anim.VideoFrameSource
 import dev.sweetlogostudio.app.data.model.AnimEndMode
 import dev.sweetlogostudio.app.data.model.FitMode
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
@@ -56,6 +58,7 @@ object BootAnimBuilder {
     const val JPEG_QUALITY = 85
     const val MAX_FRAMES = 1800
     const val MAX_VIDEO_DURATION_MS = 60_000L
+    const val MAX_SAFE_ZIP_BYTES = 80L * 1024L * 1024L
 
     fun renderComposite(
         source: Bitmap,
@@ -261,14 +264,17 @@ object BootAnimBuilder {
         outZipFile: File,
         onProgress: (Float, Bitmap?) -> Unit = { _, _ -> }
     ): BootAnimBuildResult = withContext(Dispatchers.IO) {
-        val safeFps = fps.coerceIn(1, 60)
+        val safeFps = fps.coerceIn(1, 120)
         val totalFrames = max(1, (durationSec * safeFps).roundToInt()).coerceAtMost(MAX_FRAMES)
 
         var openedSource: FrameSource? = null
 
         outZipFile.parentFile?.mkdirs()
         val tmpZip = File(outZipFile.parentFile, "${outZipFile.name}.tmp.${System.nanoTime()}")
-        val composite = Bitmap.createBitmap(TARGET_WIDTH, TARGET_HEIGHT, Bitmap.Config.ARGB_8888)
+        val batchSize = 4
+        val compositePool = Array(batchSize) {
+            Bitmap.createBitmap(TARGET_WIDTH, TARGET_HEIGHT, Bitmap.Config.ARGB_8888)
+        }
         var firstPreviewJpeg: ByteArray? = null
         var lastFrameJpeg: ByteArray? = null
 
@@ -284,58 +290,78 @@ object BootAnimBuilder {
 
             ZipOutputStream(BufferedOutputStream(FileOutputStream(tmpZip), 65536)).use { zos ->
                 writeStoredZipEntry(zos, "desc.txt", descText)
-
-                val jpegBuffer = ByteArrayOutputStream(256 * 1024)
+                var writtenBytes = descText.size.toLong()
                 val previewStep = max(1, totalFrames / 60)
 
-                for (i in 0 until totalFrames) {
+                var base = 0
+                while (base < totalFrames) {
                     coroutineContext.ensureActive()
+                    val count = min(batchSize, totalFrames - base)
+                    val rawFrames = ArrayList<Bitmap>(count)
+                    for (k in 0 until count) {
+                        val frameTimeMs = startMs + (((base + k) * 1000.0) / safeFps).toLong()
+                        rawFrames.add(frameSource.frameAt(frameTimeMs))
+                    }
 
-                    val frameTimeMs = startMs + ((i * 1000.0) / safeFps).toLong()
-                    val rawFrame = frameSource.frameAt(frameTimeMs)
-
-                    val ownsRawFrame = true
-                    try {
-                        renderCompositeInto(
-                            target = composite,
-                            source = rawFrame,
-                            fit = fit,
-                            scalePct = scalePct,
-                            offXPct = offXPct,
-                            offYPct = offYPct,
-                            bgColor = bgColor,
-                            showFooter = showFooter,
-                            showGuides = false
-                        )
-                    } finally {
-                        if (ownsRawFrame && !rawFrame.isRecycled) {
-                            rawFrame.recycle()
+                    val encodedBatch = (0 until count).map { k ->
+                        async(Dispatchers.Default) {
+                            val bmp = compositePool[k]
+                            val raw = rawFrames[k]
+                            try {
+                                renderCompositeInto(
+                                    target = bmp,
+                                    source = raw,
+                                    fit = fit,
+                                    scalePct = scalePct,
+                                    offXPct = offXPct,
+                                    offYPct = offYPct,
+                                    bgColor = bgColor,
+                                    showFooter = showFooter,
+                                    showGuides = false
+                                )
+                            } finally {
+                                if (!raw.isRecycled) raw.recycle()
+                            }
+                            val baos = ByteArrayOutputStream(256 * 1024)
+                            bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, baos)
+                            val bytes = baos.toByteArray()
+                            val idx = base + k
+                            val uiThumb = if (idx == 0 || idx == totalFrames - 1 || idx % previewStep == 0) {
+                                Bitmap.createScaledBitmap(bmp, 270, 600, true)
+                            } else {
+                                null
+                            }
+                            bytes to uiThumb
                         }
+                    }.awaitAll()
+
+                    for (k in 0 until count) {
+                        val i = base + k
+                        val (frameBytes, uiThumb) = encodedBatch[k]
+                        writtenBytes += frameBytes.size
+                        if (writtenBytes > MAX_SAFE_ZIP_BYTES) {
+                            uiThumb?.recycle()
+                            throw IllegalStateException(
+                                "Animation exceeds 80 MB safe RAM limit — shorten duration or lower FPS"
+                            )
+                        }
+
+                        if (i == 0) {
+                            val thumb = Bitmap.createScaledBitmap(compositePool[0], 270, 600, true)
+                            val thumbOut = ByteArrayOutputStream(32 * 1024)
+                            thumb.compress(Bitmap.CompressFormat.JPEG, 86, thumbOut)
+                            firstPreviewJpeg = thumbOut.toByteArray()
+                            if (thumb !== compositePool[0]) thumb.recycle()
+                        }
+                        lastFrameJpeg = frameBytes
+
+                        val entryName = String.format(Locale.US, "part0/%05d.jpg", i)
+                        writeStoredZipEntry(zos, entryName, frameBytes)
+
+                        val fraction = (i + 1).toFloat() / totalFrames.toFloat()
+                        onProgress(fraction, uiThumb)
                     }
-
-                    jpegBuffer.reset()
-                    composite.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, jpegBuffer)
-                    val frameBytes = jpegBuffer.toByteArray()
-
-                    if (i == 0) {
-                        val thumb = Bitmap.createScaledBitmap(composite, 270, 600, true)
-                        val thumbOut = ByteArrayOutputStream(32 * 1024)
-                        thumb.compress(Bitmap.CompressFormat.JPEG, 86, thumbOut)
-                        firstPreviewJpeg = thumbOut.toByteArray()
-                        if (thumb !== composite) thumb.recycle()
-                    }
-                    lastFrameJpeg = frameBytes
-
-                    val entryName = String.format(Locale.US, "part0/%05d.jpg", i)
-                    writeStoredZipEntry(zos, entryName, frameBytes)
-
-                    val fraction = (i + 1).toFloat() / totalFrames.toFloat()
-                    val uiThumb = if (i == 0 || i == totalFrames - 1 || i % previewStep == 0) {
-                        Bitmap.createScaledBitmap(composite, 270, 600, true)
-                    } else {
-                        null
-                    }
-                    onProgress(fraction, uiThumb)
+                    base += count
                 }
 
                 if (endMode == AnimEndMode.Hold && lastFrameJpeg != null) {
@@ -367,7 +393,7 @@ object BootAnimBuilder {
             throw t
         } finally {
             runCatching { openedSource?.close() }
-            if (!composite.isRecycled) composite.recycle()
+            compositePool.forEach { if (!it.isRecycled) it.recycle() }
         }
     }
 

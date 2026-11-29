@@ -70,7 +70,7 @@ private val CreditPeople = listOf(
     CreditPerson(
         displayName = "Starlight",
         shortName = "Starlight",
-        role = "Core contributor · Module & tooling",
+        role = "Original idea & KernelSU module creator",
         telegram = "starlightmii",
         github = "Starlightmii",
         avatarRes = R.drawable.avatar_starlightmii,
@@ -78,7 +78,7 @@ private val CreditPeople = listOf(
     CreditPerson(
         displayName = "Behruz Erkinov",
         shortName = "Behruz",
-        role = "Creator · App & design",
+        role = "Android app & custom UI",
         telegram = "erkinovbehruz",
         github = "behruzerkinov",
         avatarRes = R.drawable.avatar_behruzerkinov,
@@ -113,7 +113,27 @@ fun CreditsScreen(onBack: () -> Unit) {
                 }
             }
 
-            item(key = "h-special") { GroupHeader("Creators") }
+            item(key = "h-special") { GroupHeader("Special Thanks & Creators") }
+            item(key = "g-story") {
+                GroupCard {
+                    Column(Modifier.padding(AppDimens.CardPadding)) {
+                        Text(
+                            text = "Built on Starlight's original idea",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textPrimary,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Huge thanks to Starlight (@starlightmii), whose original idea and KernelSU module made Redmi Note 10 Pro logo and boot animation customization possible. Inspired by his work and GitHub repository, Behruz Erkinov (@erkinovbehruz) built this standalone native Android app with a custom-crafted UI.",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = palette.textSecondary,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             item(key = "g-special") {
                 GroupCard {
                     CreditPeople.forEachIndexed { i, person ->

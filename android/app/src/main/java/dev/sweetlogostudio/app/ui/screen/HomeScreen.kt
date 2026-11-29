@@ -8,26 +8,23 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.sweetlogostudio.app.data.model.MainUiState
 import dev.sweetlogostudio.app.ui.component.motion.Skeleton
 import dev.sweetlogostudio.app.ui.component.motion.SkeletonCrossfade
 import dev.sweetlogostudio.app.ui.component.motion.appearOnce
 import dev.sweetlogostudio.app.ui.theme.AppDimens
-import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
 import dev.sweetlogostudio.app.ui.viewmodel.MainViewModel
 
-/** Gallery-style showcase: active logo and boot animation as two phone-screen cards, chips beneath. */
+/** Gallery-style showcase: compact active logo and autoplaying boot animation cards with chips beneath. */
 @Composable
 fun HomeScreen(
     state: MainUiState,
@@ -38,84 +35,55 @@ fun HomeScreen(
     onOpenLogo: () -> Unit = {},
     onOpenAnim: () -> Unit = {},
 ) {
-    val palette = LocalAppPalette.current
     val home = remember(state.entries, state.anims, state.activeAnimId) { homeStateOf(state) }
     SkeletonCrossfade(
         value = if (state.loading) null else home,
         skeleton = {
             HomeColumns(modifier, contentPadding) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Skeleton(Modifier.portraitCard())
+                    Skeleton(Modifier.widthIn(max = 128.dp).portraitCard())
                 }
             }
         },
     ) { h ->
-        Column(
-            modifier
+        Box(
+            modifier = modifier
                 .fillMaxSize()
                 .padding(contentPadding)
                 .padding(horizontal = AppDimens.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.CardGap),
+            contentAlignment = Alignment.Center,
         ) {
-            // Big iOS/Linear numeral metrics strip
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(Modifier.clickable(onClick = onOpenLogo)) {
-                    Text(
-                        text = "${state.entries.size}",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.6).sp,
-                        color = palette.textPrimary,
-                    )
-                    Text(
-                        text = "Logos",
-                        fontSize = 12.sp,
-                        color = palette.textSecondary,
-                    )
-                }
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.clickable(onClick = onOpenAnim),
-                ) {
-                    Text(
-                        text = if (h.anim != null) "${h.anim.fps} fps" else "${state.anims.size}",
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.6).sp,
-                        color = palette.textPrimary,
-                    )
-                    Text(
-                        text = if (h.anim != null) "${h.anim.frames} frames" else "Animations",
-                        fontSize = 12.sp,
-                        color = palette.textSecondary,
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(AppDimens.CardGap),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(
-                    Modifier.weight(1f).fillMaxSize().appearOnce(0),
+                    Modifier.weight(1f).appearOnce(0),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(AppDimens.CardGap),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        LogoShowcase(h.logo, viewModel, Modifier.portraitCard().clickable(onClick = onOpenLogo))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        LogoShowcase(
+                            h.logo,
+                            viewModel,
+                            Modifier.widthIn(max = 128.dp).portraitCard().clickable(onClick = onOpenLogo),
+                        )
                     }
                     StatusChip("Logo", h.logoActive, Modifier.clickable(onClick = onOpenLogo))
                 }
                 Column(
-                    Modifier.weight(1f).fillMaxSize().appearOnce(1),
+                    Modifier.weight(1f).appearOnce(1),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(AppDimens.CardGap),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        AnimShowcase(h.anim, viewModel, Modifier.portraitCard().clickable(onClick = onOpenAnim), playing = active)
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        AnimShowcase(
+                            h.anim,
+                            viewModel,
+                            Modifier.widthIn(max = 128.dp).portraitCard().clickable(onClick = onOpenAnim),
+                            playing = active,
+                        )
                     }
                     StatusChip("Animation", h.animActive, Modifier.clickable(onClick = onOpenAnim))
                 }
@@ -133,12 +101,13 @@ private fun HomeColumns(modifier: Modifier, contentPadding: PaddingValues, slot:
             .padding(contentPadding)
             .padding(horizontal = AppDimens.PageMargin),
         horizontalArrangement = Arrangement.spacedBy(AppDimens.CardGap),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(2) {
             Column(
-                Modifier.weight(1f).fillMaxSize(),
+                Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(AppDimens.CardGap),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 slot()
                 Spacer(Modifier.height(AppDimens.ChipHeight))

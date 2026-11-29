@@ -104,7 +104,8 @@ class VideoFrameSource(context: Context, uri: Uri) : FrameSource {
 
     override fun frameAt(timeMs: Long): Bitmap {
         val timeUs = timeMs.coerceAtLeast(0L) * 1000L
-        val raw = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+        val raw = retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST, 1080, 2400)
+            ?: retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 1080, 2400)
             ?: retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             ?: throw IllegalStateException("Could not read animation frames")
         return toSoftwareArgb(raw)

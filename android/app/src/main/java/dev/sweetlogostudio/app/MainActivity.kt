@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -202,7 +203,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
     }
 
     val darkTheme = resolveDarkTheme(appSettings.themeMode, isSystemInDarkTheme())
-    SweetTheme(darkTheme = darkTheme, fontChoice = appSettings.fontChoice) { LaunchMotion(ready = !uiState.loading) {
+    SweetTheme(darkTheme = darkTheme) { LaunchMotion(ready = !uiState.loading) {
         // Records the root tab pager only; provided to the dock slot alone (never app-wide), so
         // surfaces elsewhere can't sample root content that isn't behind them.
         val backdrop = rememberLayerBackdrop()
@@ -256,19 +257,97 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                     pillPosition = { pagerState.continuousPosition() },
                                     modifier = Modifier.align(Alignment.BottomCenter)
                                 )
-                                // Above the dock; its glass samples the root pager behind it.
+                                // Polarsteps-style bottom modal above the dock
                                 AppSheet(
                                     visible = plusSheetVisible,
                                     onDismiss = { plusSheetVisible = false }
                                 ) {
-                                    AppRow(title = "New logo", onClick = {
-                                        plusSheetVisible = false
-                                        nav = nav.push(Route.LogoLibrary)
-                                    })
-                                    AppRow(title = "New animation", onClick = {
-                                        plusSheetVisible = false
-                                        nav = nav.push(Route.AnimLibrary)
-                                    })
+                                    var choice by remember { mutableIntStateOf(0) }
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = "What do you want to create?",
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.textPrimary,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = "Choose a studio flow to customize your device.",
+                                            fontSize = 13.sp,
+                                            color = palette.textSecondary,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Spacer(Modifier.height(16.dp))
+                                        listOf(
+                                            "New bootloader logo" to "Create or import a splash image",
+                                            "New boot animation" to "Turn a video or GIF into bootanim",
+                                        ).forEachIndexed { idx, (label, sub) ->
+                                            val selected = choice == idx
+                                            val cardShape = RoundedCornerShape(16.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 4.dp)
+                                                    .clip(cardShape)
+                                                    .background(if (selected) palette.card else palette.page.copy(alpha = 0.5f))
+                                                    .border(
+                                                        width = if (selected) 1.5.dp else 0.5.dp,
+                                                        color = if (selected) palette.accent else palette.hairline,
+                                                        shape = cardShape,
+                                                    )
+                                                    .clickable { choice = idx }
+                                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(20.dp)
+                                                        .clip(androidx.compose.foundation.shape.CircleShape)
+                                                        .border(
+                                                            width = if (selected) 6.dp else 1.5.dp,
+                                                            color = if (selected) palette.accent else palette.hairline,
+                                                            shape = androidx.compose.foundation.shape.CircleShape,
+                                                        ),
+                                                )
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                                                    Text(sub, fontSize = 12.sp, color = palette.textSecondary)
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(16.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(50.dp)
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .background(palette.ink)
+                                                .clickable {
+                                                    plusSheetVisible = false
+                                                    nav = nav.push(if (choice == 0) Route.LogoLibrary else Route.AnimLibrary)
+                                                },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text("Continue", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = palette.onInk)
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(50.dp)
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .border(0.5.dp, palette.hairline, RoundedCornerShape(percent = 50))
+                                                .clickable { plusSheetVisible = false },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text("Cancel", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = palette.textPrimary)
+                                        }
+                                    }
                                 }
                                 // Screen-requested sheets; last, so they cover the dock.
                                 rootSheets.Host()
@@ -298,10 +377,12 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                 modifier = Modifier.fillMaxSize()
                             ) { pageTab ->
                                 Column(modifier = Modifier.fillMaxSize()) {
-                                    if (pageTab != MainTab.Settings) StudioTopBar(
-                                        title = pageTab.label,
-                                        deviceInfo = uiState.deviceInfo,
-                                    )
+                                    if (pageTab != MainTab.Settings) ProvideSurfaceBackdrop(backdrop) {
+                                        StudioTopBar(
+                                            title = pageTab.label,
+                                            deviceInfo = uiState.deviceInfo,
+                                        )
+                                    }
 
                                     Box(
                                         modifier = Modifier
@@ -335,7 +416,6 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                             MainTab.Settings -> SettingsScreen(
                                                 settings = appSettings,
                                                 onThemeMode = viewModel::setThemeMode,
-                                                onFontChoice = viewModel::setFontChoice,
                                                 onLiquidGlass = viewModel::setLiquidGlass,
                                                 onNativeBlur = viewModel::setNativeBlur,
                                                 onOpenBackupRestore = { nav = nav.push(Route.BackupRestore) },

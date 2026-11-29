@@ -23,7 +23,6 @@ import dev.sweetlogostudio.app.data.model.ImportFolderFile
 import dev.sweetlogostudio.app.data.model.LogoEntry
 import dev.sweetlogostudio.app.data.model.MainUiState
 import dev.sweetlogostudio.app.data.model.AppSettings
-import dev.sweetlogostudio.app.data.model.FontChoice
 import dev.sweetlogostudio.app.data.model.ThemeMode
 import dev.sweetlogostudio.app.data.model.PillKind
 import dev.sweetlogostudio.app.data.model.PillMessage
@@ -1049,11 +1048,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setNativeBlur(on: Boolean) {
         _appSettings.update { it.copy(nativeBlur = on) }
         viewModelScope.launch { settingsStore.update { it.copy(nativeBlur = on) } }
-    }
-
-    fun setFontChoice(font: FontChoice) {
-        _appSettings.update { it.copy(fontChoice = font) }
-        viewModelScope.launch { settingsStore.update { it.copy(fontChoice = font) } }
     }
 
     // ------------------------------------------------------------------ helpers

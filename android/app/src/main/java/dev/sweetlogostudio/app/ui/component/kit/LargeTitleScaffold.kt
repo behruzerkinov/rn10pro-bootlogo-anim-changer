@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -90,6 +92,17 @@ fun LargeTitleScaffold(
         var titleSize by remember(title) { mutableStateOf(IntSize.Zero) }
         val maxTitleWidth = (maxWidth - AppDimens.PageMargin * 2).coerceAtLeast(120.dp)
 
+        // Snap the header smoothly either all the way up or all the way down (never mid-standing).
+        LaunchedEffect(listState.isScrollInProgress) {
+            if (!listState.isScrollInProgress && collapse > 0f && collapse < 1f) {
+                if (collapse >= 0.5f) {
+                    listState.animateScrollToItem(1, 0)
+                } else {
+                    listState.animateScrollToItem(0, 0)
+                }
+            }
+        }
+
         val minScrollTail = (blockHeight - statusTop - TopBarHeight).coerceAtLeast(0.dp)
         BackdropHost(
             modifier = Modifier.fillMaxSize(),
@@ -106,14 +119,16 @@ fun LargeTitleScaffold(
                 }
             },
             overlay = {
-                // Top bar veil fades in as the header collapses so scrolled list items pass cleanly behind it.
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(statusTop + TopBarHeight)
-                        .graphicsLayer { alpha = collapse }
-                        .background(palette.page.copy(alpha = 0.94f)),
-                )
+                // Top bar glass/blur surface fades in as the header collapses so scrolled list items pass behind it.
+                if (collapse > 0.01f) {
+                    AppSurface(
+                        shape = RectangleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(statusTop + TopBarHeight)
+                            .graphicsLayer { alpha = collapse },
+                    ) {}
+                }
                 if (onBack != null) {
                     Box(
                         Modifier

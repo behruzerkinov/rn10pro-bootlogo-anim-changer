@@ -634,11 +634,12 @@ fun StudioScreen(
                                     onValueChange = { viewModel.setStudioAnimDuration(it) }
                                 )
 
+                                val fpsOptions = listOf(24, 30, 60, 120)
                                 SlidingSegmentedBar(
-                                    options = listOf("24 fps", "30 fps"),
-                                    selectedIndex = if (studio.animFps == 24) 0 else 1,
+                                    options = fpsOptions.map { "$it fps" },
+                                    selectedIndex = fpsOptions.indexOf(studio.animFps).coerceAtLeast(1),
                                     onSelect = { idx ->
-                                        viewModel.setStudioAnimFps(if (idx == 0) 24 else 30)
+                                        viewModel.setStudioAnimFps(fpsOptions[idx])
                                     }
                                 )
 
