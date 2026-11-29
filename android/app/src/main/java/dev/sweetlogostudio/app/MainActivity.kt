@@ -400,7 +400,10 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                 deviceInfo = uiState.deviceInfo,
                                 onBack = { nav = nav.pop() },
                                 onRestoreOriginal = viewModel::restoreOriginalLogo,
-                                onRestoreAndDisableModule = viewModel::restoreAndDisableModule,
+                                onRestoreStockAll = {
+                                    viewModel.turnOffBootAnim()
+                                    viewModel.restoreOriginalLogo()
+                                },
                                 onVerifyPartition = viewModel::verifyPartitionAndBackup,
                                 onReboot = viewModel::rebootDevice
                             )

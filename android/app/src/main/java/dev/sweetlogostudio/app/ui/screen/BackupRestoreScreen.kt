@@ -57,12 +57,12 @@ private enum class RecoveryAction(
         "Restore",
         destructive = false,
     ),
-    RestoreAndDisable(
-        "Restore and disable module",
-        "Restore the stock logo, then turn the module off",
+    RestoreAll(
+        "Restore stock logo & animation",
+        "Flash the original logo and switch back to the stock boot animation",
         Icons.Rounded.RestoreFromTrash,
-        "Restore and disable module?",
-        "Restore and disable",
+        "Restore stock logo & animation?",
+        "Restore all",
         destructive = true,
     ),
     Verify(
@@ -85,8 +85,8 @@ private enum class RecoveryAction(
 
 private fun RecoveryAction.sheetMessage(node: String): String = when (this) {
     RecoveryAction.RestoreLogo -> "Flashes your stock logo backup back to $node with readback SHA-256 verification."
-    RecoveryAction.RestoreAndDisable ->
-        "Restores the stock logo to $node and disables the Sweet Logo Studio module, so nothing is replaced on the next boot."
+    RecoveryAction.RestoreAll ->
+        "Restores the stock logo to $node and switches back to the stock boot animation."
     RecoveryAction.Verify -> "Reads the logo partition and compares it against the stored stock backup."
     RecoveryAction.Reboot -> "Reboots Android immediately so you can see the bootloader logo and boot animation."
 }
@@ -97,7 +97,7 @@ fun BackupRestoreScreen(
     deviceInfo: DeviceInfo,
     onBack: () -> Unit,
     onRestoreOriginal: () -> Unit,
-    onRestoreAndDisableModule: () -> Unit,
+    onRestoreStockAll: () -> Unit,
     onVerifyPartition: () -> Unit,
     onReboot: () -> Unit,
 ) {
@@ -162,7 +162,7 @@ fun BackupRestoreScreen(
                         pending = null
                         when (action) {
                             RecoveryAction.RestoreLogo -> onRestoreOriginal()
-                            RecoveryAction.RestoreAndDisable -> onRestoreAndDisableModule()
+                            RecoveryAction.RestoreAll -> onRestoreStockAll()
                             RecoveryAction.Verify -> onVerifyPartition()
                             RecoveryAction.Reboot -> onReboot()
                         }

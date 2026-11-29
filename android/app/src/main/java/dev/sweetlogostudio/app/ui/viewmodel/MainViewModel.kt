@@ -1037,18 +1037,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ------------------------------------------------------------------ theme settings
 
     fun setLiquidGlass(on: Boolean) {
+        _appSettings.update { it.copy(liquidGlass = on) }
         viewModelScope.launch { settingsStore.update { it.copy(liquidGlass = on) } }
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        _appSettings.update { it.copy(themeMode = mode) }
         viewModelScope.launch { settingsStore.update { it.copy(themeMode = mode) } }
     }
 
     fun setNativeBlur(on: Boolean) {
+        _appSettings.update { it.copy(nativeBlur = on) }
         viewModelScope.launch { settingsStore.update { it.copy(nativeBlur = on) } }
     }
 
     fun setFontChoice(font: FontChoice) {
+        _appSettings.update { it.copy(fontChoice = font) }
         viewModelScope.launch { settingsStore.update { it.copy(fontChoice = font) } }
     }
 
