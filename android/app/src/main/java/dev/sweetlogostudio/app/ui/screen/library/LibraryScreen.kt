@@ -2,13 +2,18 @@ package dev.sweetlogostudio.app.ui.screen.library
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,6 +83,7 @@ import dev.sweetlogostudio.app.ui.component.kit.AppSurface
 import dev.sweetlogostudio.app.ui.component.kit.BackdropHost
 import dev.sweetlogostudio.app.ui.component.motion.DrawCheck
 import dev.sweetlogostudio.app.ui.component.motion.appearOnce
+import dev.sweetlogostudio.app.ui.motion.iosEaseInOut
 import dev.sweetlogostudio.app.ui.theme.AppDimens
 import dev.sweetlogostudio.app.ui.theme.LightPalette
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
@@ -108,6 +114,7 @@ fun <T> LibraryScreen(
     onAdd: () -> Unit,
     onOpen: (T) -> Unit,
     onDelete: (Set<String>) -> Unit,
+    onProtectedTap: (() -> Unit)? = null,
     thumbnail: @Composable BoxScope.(T) -> Unit,
 ) {
     val palette = LocalAppPalette.current
@@ -186,7 +193,11 @@ fun <T> LibraryScreen(
                         selected = id in selection.ids,
                         selectable = canSelect,
                         onTap = {
-                            if (selection.active) selection = selection.toggle(id, canSelect) else onOpen(item)
+                            if (selection.active) {
+                                if (canSelect) selection = selection.toggle(id, true) else onProtectedTap?.invoke()
+                            } else {
+                                onOpen(item)
+                            }
                         },
                         onLongPress = {
                             selection = if (selection.active) selection.toggle(id, canSelect) else selection.enter(id, canSelect)
@@ -211,14 +222,31 @@ fun <T> LibraryScreen(
                 })
                 Spacer(Modifier.weight(1f))
                 if (items.isNotEmpty() || selection.active) {
-                    PillTextButton(
-                        text = if (selection.active) "Cancel" else "Select",
-                        onClick = { selection = if (selection.active) selection.exit() else selection.copy(active = true) },
-                    )
+                    Box(Modifier.animateContentSize(iosEaseInOut(220))) {
+                        AnimatedContent(
+                            targetState = selection.active,
+                            transitionSpec = {
+                                (fadeIn(iosEaseInOut(200)) + scaleIn(iosEaseInOut(220), initialScale = 0.92f)) togetherWith
+                                    (fadeOut(iosEaseInOut(150)) + scaleOut(iosEaseInOut(150), targetScale = 0.92f))
+                            },
+                            label = "select-cancel",
+                        ) { active ->
+                            PillTextButton(
+                                text = if (active) "Cancel" else "Select",
+                                onClick = { selection = if (active) selection.exit() else selection.copy(active = true) },
+                            )
+                        }
+                    }
                 }
-                if (!selection.active) {
-                    Spacer(Modifier.width(8.dp))
-                    CircleIconButton(Icons.Rounded.Add, "Add", onClick = onAdd)
+                AnimatedVisibility(
+                    visible = !selection.active,
+                    enter = fadeIn(iosEaseInOut(200)) + scaleIn(iosEaseInOut(220), initialScale = 0.7f),
+                    exit = fadeOut(iosEaseInOut(150)) + scaleOut(iosEaseInOut(160), targetScale = 0.7f),
+                ) {
+                    Row {
+                        Spacer(Modifier.width(8.dp))
+                        CircleIconButton(Icons.Rounded.Add, "Add", onClick = onAdd)
+                    }
                 }
             }
 

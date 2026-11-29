@@ -3,9 +3,14 @@ package dev.sweetlogostudio.app.ui.launch
 import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableLongState
@@ -27,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import dev.sweetlogostudio.app.ui.component.motion.ProvideShimmerClock
 import dev.sweetlogostudio.app.ui.theme.AppDimens
@@ -111,53 +117,44 @@ private fun LaunchOverlay(elapsed: MutableLongState) {
     val palette = LocalAppPalette.current
     val ms = elapsed.longValue
     val phase = launchPhase(ms)
-    Box(Modifier.fillMaxSize().clearAndSetSemantics { }) {
-        if (phase == LaunchPhase.Draw || phase == LaunchPhase.Hold) {
-            val drawProgress = if (phase == LaunchPhase.Draw) phaseProgress(ms) else 1f
-            Spacer(Modifier.fillMaxSize().drawBehind { drawRect(palette.page) })
-            LaunchMark(drawProgress = drawProgress, modifier = Modifier.align(Alignment.Center))
-        } else {
-            // Expand: the mark's rounded square grows into a screen-sized card and fades.
-            Spacer(
-                Modifier
-                    .fillMaxSize()
-                    .drawBehind {
-                        val e = ExpandEasing.transform(phaseProgress(elapsed.longValue))
-                        val fade = 1f - e
-                        drawRect(palette.page, alpha = fade)
-
-                        val strokePx = MarkGeometry.Stroke.toPx()
-                        val markSide = MarkGeometry.Side.toPx()
-                        val start = Rect(center = center, radius = markSide / 2f)
-                        val inset = strokePx / 2f
-                        val end = Rect(Offset(inset, inset), Size(size.width - strokePx, size.height - strokePx))
-                        val rect = Rect(
-                            left = lerp(start.left, end.left, e),
-                            top = lerp(start.top, end.top, e),
-                            right = lerp(start.right, end.right, e),
-                            bottom = lerp(start.bottom, end.bottom, e),
-                        )
-                        val corner = lerp(MarkGeometry.Corner.toPx(), AppDimens.CardRadius.toPx(), e)
-                        drawRoundRect(
-                            color = palette.ink,
-                            topLeft = rect.topLeft,
-                            size = rect.size,
-                            cornerRadius = CornerRadius(corner, corner),
-                            style = Stroke(width = strokePx),
-                            alpha = fade,
-                        )
-                        val dot = 1f - (e / DOT_FADE_END).coerceIn(0f, 1f)
-                        if (dot > 0f) {
-                            drawCircle(
-                                color = palette.ink,
-                                radius = MarkGeometry.DotRadius.toPx() * dot,
-                                center = center,
-                                alpha = dot,
-                            )
-                        }
-                    }
-            )
-        }
+    val p = phaseProgress(ms)
+    val overlayAlpha = when (phase) {
+        LaunchPhase.Draw, LaunchPhase.Hold -> 1f
+        LaunchPhase.Expand -> 1f - ExpandEasing.transform(p)
+        LaunchPhase.Done -> 0f
+    }
+    val iconScale = when (phase) {
+        LaunchPhase.Draw -> lerp(0.72f, 1f, ExpandEasing.transform(p))
+        LaunchPhase.Hold -> 1f
+        LaunchPhase.Expand -> lerp(1f, 1.35f, ExpandEasing.transform(p))
+        LaunchPhase.Done -> 1.35f
+    }
+    val iconAlpha = when (phase) {
+        LaunchPhase.Draw -> ExpandEasing.transform(p)
+        LaunchPhase.Hold -> 1f
+        LaunchPhase.Expand -> 1f - ExpandEasing.transform(p)
+        LaunchPhase.Done -> 0f
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clearAndSetSemantics { }
+            .graphicsLayer { alpha = overlayAlpha }
+            .background(palette.page),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Brush,
+            contentDescription = null,
+            tint = palette.ink,
+            modifier = Modifier
+                .size(64.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                    alpha = iconAlpha
+                },
+        )
     }
 }
 

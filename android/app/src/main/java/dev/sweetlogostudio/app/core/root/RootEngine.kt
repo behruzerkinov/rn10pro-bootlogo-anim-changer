@@ -117,7 +117,7 @@ class RootEngine(private val context: Context) {
     // ------------------------------------------------------------------ bootstrap & state
 
     suspend fun loadSnapshot(fast: Boolean = true): RootSnapshot = withContext(Dispatchers.IO) {
-        probeEnvironment(recheckRoot = !fast)
+        probeEnvironment(recheckRoot = !fast || !cachedRootAvailable)
 
         if (!cachedDemoMode) {
             ensureRootStoreInitialized()
@@ -147,6 +147,7 @@ class RootEngine(private val context: Context) {
             cachedNodeSize = 0L
             return
         }
+        cachedDemoMode = false
 
         val probeRes = Shell.cmd(
             """

@@ -9,12 +9,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import dev.sweetlogostudio.app.data.model.LogoEntry
 import dev.sweetlogostudio.app.ui.launch.LaunchMotion
 import dev.sweetlogostudio.app.ui.nav.StackHost
@@ -207,11 +219,15 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
         )
 
         val rootSheets = remember { RootSheetsState() }
+        val rootMissing = !uiState.loading && !uiState.deviceInfo.rootAvailable
+        val palette = dev.sweetlogostudio.app.ui.theme.LocalAppPalette.current
         CompositionLocalProvider(LocalSurfaceMode provides surfaceMode, LocalRootSheets provides rootSheets) {
+            Box(Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
+                    .then(if (rootMissing) Modifier.blur(18.dp) else Modifier)
             ) {
                 StackHost(
                     nav = nav,
@@ -420,6 +436,87 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                         .statusBarsPadding()
                         .padding(top = 56.dp, start = 16.dp, end = 16.dp)
                 )
+            }
+            if (rootMissing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val cardShape = RoundedCornerShape(26.dp)
+                    Column(
+                        modifier = Modifier
+                            .padding(horizontal = 28.dp)
+                            .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(palette.card)
+                            .border(0.5.dp, palette.hairline, cardShape)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "Root access required",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.textPrimary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Grant root permission in KernelSU / Magisk to read or flash the logo partition and boot animations.",
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            color = palette.textSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(palette.elevated)
+                                    .border(0.5.dp, palette.hairline, RoundedCornerShape(percent = 50))
+                                    .clickable { (context as? Activity)?.finishAffinity() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Exit",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.textPrimary,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(palette.ink)
+                                    .clickable { viewModel.refresh(fast = false) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Retry",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.onInk,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             }
         }
     } }

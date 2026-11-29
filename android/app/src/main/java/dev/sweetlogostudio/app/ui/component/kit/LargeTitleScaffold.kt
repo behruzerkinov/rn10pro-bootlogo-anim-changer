@@ -90,13 +90,14 @@ fun LargeTitleScaffold(
         var titleSize by remember(title) { mutableStateOf(IntSize.Zero) }
         val maxTitleWidth = (maxWidth - AppDimens.PageMargin * 2).coerceAtLeast(120.dp)
 
+        val minScrollTail = (blockHeight - statusTop - TopBarHeight).coerceAtLeast(0.dp)
         BackdropHost(
             modifier = Modifier.fillMaxSize(),
             background = {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = bottomPadding),
+                    contentPadding = PaddingValues(bottom = bottomPadding + minScrollTail),
                 ) {
                     item(key = "large-title") {
                         Spacer(Modifier.fillMaxWidth().height(blockHeight))

@@ -10,6 +10,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import dev.sweetlogostudio.app.data.model.LogoEntry
 import dev.sweetlogostudio.app.data.model.MainUiState
+import dev.sweetlogostudio.app.data.model.PillKind
 import dev.sweetlogostudio.app.ui.viewmodel.MainViewModel
 
 /** MIME types offered by the logo library's Add button. */
@@ -60,6 +61,7 @@ fun LogoLibrary(
         onAdd = { picker.launch(LogoPickerMimeTypes) },
         onOpen = { onOpen(it.id) },
         onDelete = { ids -> ids.forEach(viewModel::deleteLogo) },
+        onProtectedTap = { viewModel.showPill("Built-in & original logos are protected", PillKind.Info) },
     ) { entry ->
         LogoThumb(entry, viewModel)
     }

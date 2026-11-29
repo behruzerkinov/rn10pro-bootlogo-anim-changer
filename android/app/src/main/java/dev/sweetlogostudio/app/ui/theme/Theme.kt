@@ -51,10 +51,14 @@ val LocalMonoFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Mono
 
 private fun typographyFor(family: FontFamily) = Typography(
     displayLarge = TextStyle(fontFamily = family, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 41.sp, fontFeatureSettings = "tnum"),
+    displayMedium = TextStyle(fontFamily = family, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineHeight = 34.sp, fontFeatureSettings = "tnum"),
+    displaySmall = TextStyle(fontFamily = family, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, lineHeight = 30.sp, fontFeatureSettings = "tnum"),
     headlineLarge = TextStyle(fontFamily = family, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 41.sp, fontFeatureSettings = "tnum"),
     headlineMedium = TextStyle(fontFamily = family, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 25.sp, fontFeatureSettings = "tnum"),
+    headlineSmall = TextStyle(fontFamily = family, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.15).sp, lineHeight = 24.sp, fontFeatureSettings = "tnum"),
     titleLarge = TextStyle(fontFamily = family, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 25.sp, fontFeatureSettings = "tnum"),
     titleMedium = TextStyle(fontFamily = family, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
+    titleSmall = TextStyle(fontFamily = family, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
     bodyLarge = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
     bodyMedium = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
     bodySmall = TextStyle(fontFamily = family, fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
