@@ -23,8 +23,8 @@ android {
     }
 
     // Android only installs an update signed with the same key as the installed app.
-    // Published releases get that key from these variables (see .github/workflows/release.yml).
-    // Without SLS_KEYSTORE_FILE, local builds use this machine's debug key.
+    // Releases are built locally and uploaded to GitHub by hand, so keep using the same key.
+    // That is this machine's debug key, unless the SLS_* variables name another keystore.
     val releaseKeystore = System.getenv("SLS_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
 
     signingConfigs {
