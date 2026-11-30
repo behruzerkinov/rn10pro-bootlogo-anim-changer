@@ -84,6 +84,10 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
           echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          NOTES=".github/release-notes/${TAG}.md"
+          if [[ -f "$NOTES" ]]; then
+            echo "notes=${NOTES}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -96,4 +100,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: ${{ steps.apk.outputs.apk_name }}
+          body_path: ${{ steps.apk.outputs.notes }}
           generate_release_notes: true
