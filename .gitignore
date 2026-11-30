@@ -27,3 +27,6 @@ graphify-out/
 *.p12
 *.pfx
 *.keystore.base64
+
+# Third-party boot sounds (owned by their makers): bundled in local builds only, never committed or published
+android/app/src/main/assets/boot_sounds/

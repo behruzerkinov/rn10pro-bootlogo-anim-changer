@@ -14,9 +14,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
-import java.io.RandomAccessFile
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.util.UUID
 import kotlin.math.sin
 
@@ -44,7 +41,7 @@ class SoundRepository(
         builtinDir.mkdirs()
         mineDir.mkdirs()
 
-        ensureBuiltInPresets()
+        installBuiltInSounds()
         loadManifest()
     }
 
@@ -193,93 +190,32 @@ class SoundRepository(
         }
     }
 
-    /**
-     * Pre-creates smooth acoustic audio boot sounds (PCM WAV) on first launch.
-     */
-    private fun ensureBuiltInPresets() {
-        val presets = listOf(
-            PresetDef("preset_hyperos", "HyperOS Horizon", "Warm glass & chime boot jingle", "Sweet Studio", 2400L, 520, 780),
-            PresetDef("preset_pixel", "Pixel Harmony", "Smooth ambient boot chord", "Google Design", 2900L, 440, 660),
-            PresetDef("preset_cyberpunk", "Cyberpunk Neon", "Futuristic synth riser", "Studio Synth", 3200L, 330, 880),
-            PresetDef("preset_retro", "Retro 8-Bit", "Nostalgic console power-on", "Classic", 1800L, 600, 1200),
-            PresetDef("preset_minimal", "Minimal Pure", "Clean sub-bass & soft chime", "Sweet Studio", 2000L, 380, 570),
+    /** The sounds bundled in this build, in the order listed. */
+    private val builtInSounds: List<BuiltInSound> by lazy {
+        parseBuiltInSounds(
+            runCatching {
+                context.assets.open("$BuiltInSoundsAssetDir/index.json").bufferedReader().use { it.readText() }
+            }.getOrDefault(""),
         )
-
-        presets.forEach { preset ->
-            val file = File(builtinDir, "${preset.id}.wav")
-            if (!file.exists()) {
-                generateSynthesizedWav(file, preset.durationMs, preset.freq1, preset.freq2)
-            }
-        }
     }
 
     /**
-     * Generates a 44.1kHz, 16-bit mono PCM WAV sound file with harmonic frequencies and decay envelope.
+     * Copies the bundled sounds out of the APK so they play from files, and clears whatever else is
+     * in the folder (sounds from an older version).
      */
-    private fun generateSynthesizedWav(output: File, durationMs: Long, f1: Int, f2: Int) {
-        val sampleRate = 44100
-        val numSamples = ((durationMs * sampleRate) / 1000).toInt()
-        val pcmData = ByteArray(numSamples * 2)
-
-        for (i in 0 until numSamples) {
-            val t = i.toDouble() / sampleRate.toDouble()
-            val totalSec = durationMs / 1000.0
-
-            // Smooth envelope: rapid 40ms attack, exponential decay
-            val attackSec = 0.04
-            val envelope = if (t < attackSec) {
-                t / attackSec
-            } else {
-                Math.exp(-3.5 * (t - attackSec) / (totalSec - attackSec))
+    private fun installBuiltInSounds() {
+        val wanted = builtInSounds.map { it.file }.toSet()
+        builtinDir.listFiles()?.filter { it.name !in wanted }?.forEach { it.delete() }
+        builtInSounds.forEach { sound ->
+            runCatching {
+                val bytes = context.assets.open("$BuiltInSoundsAssetDir/${sound.file}").use { it.readBytes() }
+                val target = File(builtinDir, sound.file)
+                if (!target.exists() || !target.readBytes().contentEquals(bytes)) target.writeBytes(bytes)
             }
-
-            // Harmonic tones with gentle sub-octave
-            val s1 = sin(2.0 * Math.PI * f1 * t)
-            val s2 = sin(2.0 * Math.PI * f2 * t) * 0.65
-            val s3 = sin(2.0 * Math.PI * (f1 / 2.0) * t) * 0.35
-            val sample = ((s1 + s2 + s3) / 2.0 * envelope * 0.85 * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-
-            pcmData[i * 2] = (sample and 0xFF).toByte()
-            pcmData[i * 2 + 1] = ((sample shr 8) and 0xFF).toByte()
-        }
-
-        writeWavFile(output, pcmData, sampleRate, 1, 16)
-    }
-
-    private fun writeWavFile(file: File, pcmData: ByteArray, sampleRate: Int, channels: Int, bitsPerSample: Int) {
-        val byteRate = sampleRate * channels * (bitsPerSample / 8)
-        val totalDataLen = pcmData.size + 36
-        val buffer = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
-
-        buffer.put("RIFF".toByteArray())
-        buffer.putInt(totalDataLen)
-        buffer.put("WAVE".toByteArray())
-        buffer.put("fmt ".toByteArray())
-        buffer.putInt(16) // Subchunk1Size for PCM
-        buffer.putShort(1) // AudioFormat 1 = PCM
-        buffer.putShort(channels.toShort())
-        buffer.putInt(sampleRate)
-        buffer.putInt(byteRate)
-        buffer.putShort((channels * bitsPerSample / 8).toShort()) // BlockAlign
-        buffer.putShort(bitsPerSample.toShort())
-        buffer.put("data".toByteArray())
-        buffer.putInt(pcmData.size)
-
-        FileOutputStream(file).use { fos ->
-            fos.write(buffer.array())
-            fos.write(pcmData)
         }
     }
 
     private fun loadManifest() {
-        val builtInPresets = listOf(
-            PresetDef("preset_hyperos", "HyperOS Horizon", "Warm glass & chime boot jingle", "Sweet Studio", 2400L, 520, 780),
-            PresetDef("preset_pixel", "Pixel Harmony", "Smooth ambient boot chord", "Google Design", 2900L, 440, 660),
-            PresetDef("preset_cyberpunk", "Cyberpunk Neon", "Futuristic synth riser", "Studio Synth", 3200L, 330, 880),
-            PresetDef("preset_retro", "Retro 8-Bit", "Nostalgic console power-on", "Classic", 1800L, 600, 1200),
-            PresetDef("preset_minimal", "Minimal Pure", "Clean sub-bass & soft chime", "Sweet Studio", 2000L, 380, 570),
-        )
-
         var savedActiveId: String? = null
         val customItems = mutableListOf<SoundItem>()
 
@@ -316,27 +252,31 @@ class SoundRepository(
             }
         }
 
-        // Combine built-in presets and customs
-        val builtInItems = builtInPresets.map { preset ->
-            val file = File(builtinDir, "${preset.id}.wav")
+        // Combine bundled sounds and imports
+        val builtInItems = builtInSounds.mapNotNull { bundled ->
+            val file = File(builtinDir, bundled.file)
+            if (!file.exists()) return@mapNotNull null
+            val format = SoundFormat.fromFileName(bundled.file)
             SoundItem(
-                id = preset.id,
-                title = preset.title,
-                subtitle = "WAV • ${formatAudioSize(file.length())}",
-                author = preset.author,
-                format = SoundFormat.Wav,
-                durationMs = preset.durationMs,
+                id = bundled.id,
+                title = bundled.title,
+                subtitle = "${format.label} • ${formatAudioSize(file.length())}",
+                author = bundled.author,
+                format = format,
+                durationMs = bundled.durationMs,
                 fileSize = file.length(),
                 isBuiltIn = true,
-                isActive = preset.id == savedActiveId,
+                isActive = bundled.id == savedActiveId,
                 localPath = file.absolutePath,
                 createdAt = 0L,
-                waveformPeaks = generateSimulatedWaveform(preset.id, preset.durationMs),
+                waveformPeaks = generateSimulatedWaveform(bundled.id, bundled.durationMs),
             )
         }
 
-        _activeSoundId.value = savedActiveId
-        _sounds.value = customItems + builtInItems
+        val all = customItems + builtInItems
+        // The chosen sound may be gone, e.g. one of the old synthesized presets.
+        _activeSoundId.value = savedActiveId?.takeIf { id -> all.any { it.id == id } }
+        _sounds.value = all
     }
 
     private fun saveManifest() {
@@ -358,14 +298,4 @@ class SoundRepository(
             configFile.writeText(json.toString(2))
         }
     }
-
-    private data class PresetDef(
-        val id: String,
-        val title: String,
-        val subtitle: String,
-        val author: String,
-        val durationMs: Long,
-        val freq1: Int,
-        val freq2: Int,
-    )
 }
