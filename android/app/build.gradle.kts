@@ -22,6 +22,27 @@ android {
         }
     }
 
+    // Android only installs an update signed with the same key as the installed app.
+    // Published releases get that key from these variables (see .github/workflows/release.yml).
+    // Without SLS_KEYSTORE_FILE, local builds use this machine's debug key.
+    val releaseKeystore = System.getenv("SLS_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            fun required(name: String): String =
+                requireNotNull(System.getenv(name)?.takeIf { it.isNotBlank() }) {
+                    "$name must be set when SLS_KEYSTORE_FILE is set"
+                }
+
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = required("SLS_KEYSTORE_PASSWORD")
+                keyAlias = required("SLS_KEY_ALIAS")
+                keyPassword = required("SLS_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -30,7 +51,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
             applicationIdSuffix = ".release"
         }
     }

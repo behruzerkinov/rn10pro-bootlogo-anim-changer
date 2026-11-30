@@ -30,9 +30,46 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x android/gradlew
 
+      # Fails here rather than publishing an APK signed with a throwaway debug key.
+      - name: Restore release keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in SIGNING_KEYSTORE_BASE64 SIGNING_KEYSTORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Repository secret ${name} is missing"
+              missing=1
+            fi
+          done
+          [[ "$missing" == 0 ]]
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+
       - name: Run unit tests & build release APK
         working-directory: android
+        env:
+          SLS_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          SLS_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SLS_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SLS_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
+
+      - name: Remove release keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Check APK signer
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          CERTS=$("$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk)
+          echo "$CERTS"
+          if grep -q 'CN=Android Debug' <<< "$CERTS"; then
+            echo "::error::Release APK is signed with a debug key"
+            exit 1
+          fi
 
       - name: Prepare release APK
         id: apk
