@@ -9,7 +9,7 @@ import dev.sweetlogostudio.app.ui.component.menu.MorphMenuHost
 import dev.sweetlogostudio.app.ui.component.menu.MorphMenuState
 import dev.sweetlogostudio.app.ui.sound.MiniPlayerGap
 import dev.sweetlogostudio.app.ui.sound.MiniPlayerHeight
-import dev.sweetlogostudio.app.ui.sound.NowPlayingScreen
+import dev.sweetlogostudio.app.ui.sound.PlayerSheet
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -104,7 +104,6 @@ import dev.sweetlogostudio.app.ui.screen.SettingsScreen
 import dev.sweetlogostudio.app.ui.screen.library.CompareScreen
 import dev.sweetlogostudio.app.ui.screen.StudioScreen
 import dev.sweetlogostudio.app.ui.editor.PhotoEditorScreen
-import dev.sweetlogostudio.app.ui.sound.MiniPlayer
 import dev.sweetlogostudio.app.ui.sound.SoundScreen
 import dev.sweetlogostudio.app.ui.nav.NavState
 import dev.sweetlogostudio.app.ui.nav.NavStateSaver
@@ -296,7 +295,6 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                     bar = {
                         ProvideSurfaceBackdrop(backdrop) {
                             Box(Modifier.fillMaxSize()) {
-                                val hasMiniPlayer = playbackState.currentSound != null
                                 AppDock(
                                     selected = nav.tab,
                                     // Live pager position: the pill follows a page swipe.
@@ -316,22 +314,6 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                     },
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                 )
-                                // Apple Music's mini player, floating above the dock
-                                if (hasMiniPlayer && nav.stack.isEmpty()) {
-                                    MiniPlayer(
-                                        playbackState = playbackState,
-                                        onTogglePlay = {
-                                            playbackState.currentSound?.let { viewModel.togglePlaySound(it) }
-                                        },
-                                        onNext = { viewModel.skipSound(1) },
-                                        onOpenNowPlaying = { nowPlayingVisible = true },
-                                        onClose = { viewModel.stopSound() },
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .padding(horizontal = AppDimens.DockMargin)
-                                            .padding(bottom = dockBottomGap(navBottom) + DockHeight + MiniPlayerGap),
-                                    )
-                                }
                                 // Covers tabs and dock; pushed pages (Compare) slide over it.
                                 GalleryViewer(
                                     gallery = gallery,
@@ -439,9 +421,12 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                         }
                                     }
                                 }
-                                // Full-screen Now Playing: covers the dock and the viewer.
-                                NowPlayingScreen(
-                                    visible = nowPlayingVisible,
+                                // The mini player and Now Playing are one sheet: it covers the dock and,
+                                // when open, the viewer.
+                                PlayerSheet(
+                                    expanded = nowPlayingVisible,
+                                    onExpandedChange = { nowPlayingVisible = it },
+                                    miniAllowed = nav.stack.isEmpty() && gallery.session == null,
                                     playbackState = playbackState,
                                     activeSoundId = activeSoundId,
                                     onTogglePlay = {
@@ -452,7 +437,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                     onToggleLoop = viewModel::toggleLoopSound,
                                     onSetAsBootSound = viewModel::applyBootSound,
                                     onDelete = viewModel::deleteSound,
-                                    onDismiss = { nowPlayingVisible = false },
+                                    onClose = { viewModel.stopSound() },
                                 )
                                 // Screen-requested sheets; last, so they cover the dock.
                                 rootSheets.Host()

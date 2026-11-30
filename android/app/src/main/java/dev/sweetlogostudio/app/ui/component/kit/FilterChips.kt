@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.sp
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
 import top.yukonga.miuix.kmp.basic.Text
 
+/** Short enough that quick taps along the row never wait on the colour. */
+private const val ChipColorMillis = 90
+
 /** One category of a [FilterChips] row. */
 data class FilterOption<T>(val value: T, val label: String)
 
@@ -61,12 +64,12 @@ fun <T> FilterChips(
             val chosen = option.value == selected
             val fill by animateColorAsState(
                 if (chosen) palette.tint else palette.tint.copy(alpha = 0f),
-                tween(220),
+                tween(ChipColorMillis),
                 label = "chipFill",
             )
             val ink by animateColorAsState(
                 if (chosen) Color.White else palette.textPrimary,
-                tween(220),
+                tween(ChipColorMillis),
                 label = "chipInk",
             )
             val interaction = remember { MutableInteractionSource() }

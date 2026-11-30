@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 private const val START_SLOP = 0.012f
 private const val SIZE_THRESHOLD_PX = 0.5f
 
-private val SizeSpring = spring<Float>(dampingRatio = 0.9f, stiffness = 380f, visibilityThreshold = SIZE_THRESHOLD_PX)
+private val SizeSpring = spring<Float>(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = SIZE_THRESHOLD_PX)
 private val PanSpring = spring<Float>(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = 0.002f)
 
 /** The cell the zoom hangs on: its rect in the resting grid and the spot under the fingers. */
@@ -88,33 +88,43 @@ internal class GridZoomState(
             return committing || t.columns < a.columns
         }
 
-    /** On-screen size of the anchor cell. */
+    /** On-screen size of the anchor cell; never past a neighbouring density. */
     private var size by mutableFloatStateOf(0f)
     private var pan by mutableStateOf(Offset.Zero)
 
-    /** Size the fingers ask for, before rubber-banding. */
+    /** Size the fingers ask for, held to the limits so turning back answers at once. */
     private var raw = 0f
 
     /** Finger zoom collected while there is no anchor yet. */
     private var carry = 1f
 
     private var settleJob: Job? = null
+
+    /** The density a release is springing to; null when it springs back. */
+    private var settlingOn: ZoomTarget? = null
     private var handoffJob: Job? = null
     private val tracker = VelocityTracker()
 
     private val width: Float get() = grid.layoutInfo.viewportSize.width.toFloat()
     private fun widthOf(columns: Int): Float = cellWidth(width, columns, gapPx)
-    private val minSize: Float get() = widthOf(ZoomColumns.last())
-    private val maxSize: Float get() = widthOf(ZoomColumns.first())
+    private fun limited(value: Float, from: Int): Float = pinchSize(value, from, width, gapPx)
 
-    /** Two fingers are down. Catches a settling zoom where it is. */
+    /**
+     * Two fingers are down. A zoom on its way to a new density is finished first, so this gesture
+     * steps from there; one on its way back is caught where it is.
+     */
     fun start() {
+        val arriving = settlingOn?.takeIf { settleJob?.isActive == true }
         settleJob?.cancel()
+        settlingOn = null
         tracker.resetTracking()
-        if (!committing) {
-            carry = 1f
-            if (anchor != null) raw = rubberSizeInverse(size, minSize, maxSize)
+        if (committing) return
+        carry = 1f
+        if (arriving != null) {
+            commit(arriving)
+            return
         }
+        if (anchor != null) raw = size
     }
 
     fun pinch(centroid: Offset, zoomChange: Float, move: Offset, timeMillis: Long) {
@@ -137,9 +147,9 @@ internal class GridZoomState(
             raw *= zoomChange
             pan += move
         }
-        raw = raw.coerceIn(minSize * 0.4f, maxSize * 2.5f)
+        raw = limited(raw, current.columns)
         tracker.addPosition(timeMillis, Offset(raw, 0f))
-        size = rubberSize(raw, minSize, maxSize)
+        size = raw
         retarget(current)
     }
 
@@ -154,17 +164,10 @@ internal class GridZoomState(
             target = null
             return
         }
-        var next = target
-        if (next == null || next.columns != wanted) {
+        if (target?.columns != wanted) {
             val offset = anchorScrollOffset(from.rect, from.point, widthOf(wanted), grid.layoutInfo.beforeContentPadding)
-            next = ZoomTarget(wanted, LazyGridState(from.index, offset))
-            target = next
+            target = ZoomTarget(wanted, LazyGridState(from.index, offset))
         }
-        // Past a whole step with another one beyond: make it the resting grid and keep going.
-        val bigger = wanted < from.columns
-        val reached = if (bigger) raw >= widthOf(wanted) else raw <= widthOf(wanted)
-        val further = if (bigger) fewerColumns(wanted) else moreColumns(wanted)
-        if (reached && further != null) commit(next)
     }
 
     /** The fingers lifted: spring to the nearer density, carrying the pinch velocity. */
@@ -173,22 +176,25 @@ internal class GridZoomState(
         val from = anchor ?: return
         val next = target
         val resting = from.rect.width
-        val destination = next?.let { targetRect(it)?.width ?: widthOf(it.columns) }
-        val speed = if (raw in minSize..maxSize) tracker.calculateVelocity().x else 0f
+        val destination = next?.let { widthOf(it.columns) }
+        val speed = tracker.calculateVelocity().x
         val commits = destination != null &&
             settlesOnTarget(zoomFraction(size, resting, destination), speed / (destination - resting))
         settleJob?.cancel()
+        settlingOn = if (commits) next else null
         settleJob = scope.launch {
             coroutineScope {
                 if (!commits) {
                     val fromPan = pan
                     launch { Animatable(1f, 0.002f).animateTo(0f, PanSpring) { pan = fromPan * value } }
                 }
-                Animatable(size, SIZE_THRESHOLD_PX).animateTo(
-                    if (commits && destination != null) destination else resting,
-                    SizeSpring,
-                    speed,
-                ) { size = value }
+                val start = size
+                val goal = if (commits && destination != null) destination else resting
+                // A fast release must not carry the grid past where it is going.
+                Animatable(start, SIZE_THRESHOLD_PX).animateTo(goal, SizeSpring, speed) {
+                    size = value.coerceIn(minOf(start, goal), maxOf(start, goal))
+                }
+                size = goal
             }
             if (commits && next != null) commit(next) else clear()
         }
@@ -197,6 +203,7 @@ internal class GridZoomState(
     /** Drops a zoom at once (the items changed, or the tab was left). */
     fun cancel() {
         settleJob?.cancel()
+        settlingOn = null
         handoffJob?.cancel()
         carry = 1f
         clear()
@@ -204,7 +211,7 @@ internal class GridZoomState(
 
     private fun commit(next: ZoomTarget) {
         committing = true
-        carry = raw / (targetRect(next)?.width ?: widthOf(next.columns))
+        carry = 1f
         onColumns(next.columns)
         grid.requestScrollToItem(next.state.firstVisibleItemIndex, next.state.firstVisibleItemScrollOffset)
         handoffJob?.cancel()
@@ -249,10 +256,13 @@ internal class GridZoomState(
         }
         val next = target
         val to = next?.let { targetRect(it) }
-        val placement = layerPlacement(from.rect, anchoredRect(from.rect, from.point, to, size, pan))
+        // With nowhere to zoom to (1 or 4 columns, pushing further) the grid holds still.
+        val travel = if (next == null) Offset.Zero else pan
+        val shown = onScreen(from, next, to)
+        val placement = layerPlacement(from.rect, anchoredRect(from.rect, from.point, to, shown, travel))
         // Zooming out, the resting grid is on top and fades away.
         val alpha = if (next != null && to != null && next.columns > from.columns) {
-            1f - crossfade(zoomFraction(size, from.rect.width, to.width))
+            1f - crossfade(zoomFraction(shown, from.rect.width, to.width))
         } else {
             1f
         }
@@ -271,10 +281,14 @@ internal class GridZoomState(
             layer.place(IdentityPlacement, 0f)
             return
         }
-        val placement = layerPlacement(to, anchoredRect(from.rect, from.point, to, size, pan))
-        val alpha = if (next.columns < from.columns) crossfade(zoomFraction(size, from.rect.width, to.width)) else 1f
+        val shown = onScreen(from, next, to)
+        val placement = layerPlacement(to, anchoredRect(from.rect, from.point, to, shown, pan))
+        val alpha = if (next.columns < from.columns) crossfade(zoomFraction(shown, from.rect.width, to.width)) else 1f
         layer.place(placement, alpha)
     }
+
+    private fun onScreen(from: ZoomAnchor, next: ZoomTarget?, to: Rect?): Float =
+        laidOutSize(size, from.rect.width, next?.let { widthOf(it.columns) }, to?.width)
 
     private fun GraphicsLayerScope.place(placement: LayerPlacement, opacity: Float) {
         transformOrigin = TransformOrigin(0f, 0f)
@@ -296,11 +310,13 @@ internal fun Modifier.gridPinch(zoom: GridZoomState, enabled: () -> Boolean): Mo
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         var claimed = false
         var pinching = false
+        // One gesture, one step: once a finger of the pair lifts, nothing more until all are up.
+        var spent = false
         try {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val fingers = event.changes.count { it.pressed }
-                if (fingers >= 2 && (claimed || enabled())) {
+                if (fingers >= 2 && !spent && (claimed || enabled())) {
                     claimed = true
                     if (!pinching) {
                         pinching = true
@@ -310,8 +326,9 @@ internal fun Modifier.gridPinch(zoom: GridZoomState, enabled: () -> Boolean): Mo
                     if (centroid.isSpecified) {
                         zoom.pinch(centroid, event.calculateZoom(), event.calculatePan(), event.changes.first().uptimeMillis)
                     }
-                } else if (pinching) {
+                } else if (pinching && fingers < 2) {
                     pinching = false
+                    spent = true
                     zoom.release()
                 }
                 if (claimed) event.changes.forEach { it.consume() }

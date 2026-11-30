@@ -54,4 +54,10 @@ class SelectionStateTest {
         assertTrue(pruned.active)
         assertTrue(s.exit().ids.isEmpty())
     }
+
+    @Test
+    fun selectAllTakesEveryIdOfferedAndStaysInSelectionMode() {
+        val all = SelectionState(active = true, ids = setOf("a")).selectAll(listOf("a", "b", "c"))
+        assertEquals(SelectionState(active = true, ids = setOf("a", "b", "c")), all)
+    }
 }

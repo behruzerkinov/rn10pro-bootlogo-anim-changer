@@ -46,6 +46,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -906,7 +907,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     "Cancelled."
                 }
-                refreshInternal(fast = true, silentErrors = true)
+                // This coroutine is cancelled: without NonCancellable the saved logo would not show.
+                withContext(NonCancellable) { refreshInternal(fast = true, silentErrors = true) }
                 _uiState.update { state ->
                     state.copy(
                         busy = false,

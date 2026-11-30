@@ -135,30 +135,6 @@ internal fun CircleIconButton(
     }
 }
 
-/** 40 dp pill text button for top bars ("Select" / "Cancel"). */
-@Composable
-internal fun PillTextButton(text: String, onClick: () -> Unit) {
-    val palette = LocalAppPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    AppSurface(
-        shape = RoundedCornerShape(50),
-        modifier = Modifier
-            .height(AppDimens.IconButton)
-            .graphicsLayer { alpha = if (pressed) 0.85f else 1f }
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
-    ) {
-        Text(
-            text = text,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textPrimary,
-            maxLines = 1,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp),
-        )
-    }
-}
-
 /** Full-width 52 dp ink pill (Miuix button). */
 @Composable
 internal fun PrimaryPillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {

@@ -1,11 +1,10 @@
 package dev.sweetlogostudio.app.ui.gallery
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.material.icons.rounded.CheckCircleOutline
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DoneAll
 import dev.sweetlogostudio.app.ui.component.kit.AppChipsTopBar
 import dev.sweetlogostudio.app.ui.component.kit.FilterChips
 import dev.sweetlogostudio.app.ui.component.kit.FilterOption
@@ -101,12 +100,12 @@ import dev.sweetlogostudio.app.ui.component.kit.PillTabs
 import dev.sweetlogostudio.app.ui.component.motion.DrawCheck
 import dev.sweetlogostudio.app.ui.component.motion.Skeleton
 import dev.sweetlogostudio.app.ui.screen.library.DeleteConfirmSheet
-import dev.sweetlogostudio.app.ui.screen.library.PillTextButton
 import dev.sweetlogostudio.app.ui.screen.library.SelectionCheck
 import dev.sweetlogostudio.app.ui.screen.library.SelectionState
 import dev.sweetlogostudio.app.ui.screen.library.enter
 import dev.sweetlogostudio.app.ui.screen.library.exit
 import dev.sweetlogostudio.app.ui.screen.library.retain
+import dev.sweetlogostudio.app.ui.screen.library.selectAll
 import dev.sweetlogostudio.app.ui.screen.library.toggle
 import dev.sweetlogostudio.app.ui.theme.AppDimens
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
@@ -337,45 +336,42 @@ fun GalleryScreen(
                         )
                     }
                 },
+                // One button in both modes: its menu is sort and "Select", then what to do with the selection.
                 trailing = {
-                    AnimatedContent(
-                        targetState = selection.active,
-                        transitionSpec = {
-                            (fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.7f)) togetherWith
-                                (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.7f))
-                        },
-                        contentAlignment = Alignment.CenterEnd,
-                        label = "headerAction",
-                    ) { selecting ->
-                        if (selecting) {
-                            PillTextButton("Cancel", onClick = ::toggleSelectMode)
-                        } else {
-                            MorphMenuButton(
-                                items = {
-                                    buildList {
-                                        GallerySort.entries.forEach { order ->
-                                            add(
-                                                MorphMenuItem(order.label, checked = gallery.sort == order) {
-                                                    gallery.sort = order
-                                                },
-                                            )
-                                        }
-                                        if (items.isNotEmpty()) {
-                                            add(
-                                                MorphMenuItem(
-                                                    "Select",
-                                                    Icons.Rounded.CheckCircleOutline,
-                                                    startsSection = true,
-                                                    onClick = ::toggleSelectMode,
-                                                ),
-                                            )
-                                        }
+                    MorphMenuButton(
+                        items = {
+                            if (selection.active) {
+                                selectionMenu(
+                                    selected = selection.ids.size,
+                                    selectable = items.filter { it.deletable }.map { it.id },
+                                    onSelectAll = { selection = selection.selectAll(it) },
+                                    onDelete = { confirmDelete = true },
+                                    onCancel = ::toggleSelectMode,
+                                )
+                            } else {
+                                buildList {
+                                    GallerySort.entries.forEach { order ->
+                                        add(
+                                            MorphMenuItem(order.label, checked = gallery.sort == order) {
+                                                gallery.sort = order
+                                            },
+                                        )
                                     }
-                                },
-                                contentDescription = "Sort and select",
-                            )
-                        }
-                    }
+                                    if (items.isNotEmpty()) {
+                                        add(
+                                            MorphMenuItem(
+                                                "Select",
+                                                Icons.Rounded.CheckCircleOutline,
+                                                startsSection = true,
+                                                onClick = ::toggleSelectMode,
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        contentDescription = if (selection.active) "Selection options" else "Sort and select",
+                    )
                 },
                 showHairline = headerScrolled,
             )
@@ -408,6 +404,23 @@ fun GalleryScreen(
             )
         },
     )
+}
+
+/** The header menu while selecting. */
+private fun selectionMenu(
+    selected: Int,
+    selectable: List<String>,
+    onSelectAll: (List<String>) -> Unit,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit,
+): List<MorphMenuItem> = buildList {
+    if (selected < selectable.size) {
+        add(MorphMenuItem("Select all", Icons.Rounded.DoneAll) { onSelectAll(selectable) })
+    }
+    if (selected > 0) {
+        add(MorphMenuItem("Delete ($selected)", Icons.Rounded.DeleteOutline, destructive = true, onClick = onDelete))
+    }
+    add(MorphMenuItem("Cancel", Icons.Rounded.Close, startsSection = true, onClick = onCancel))
 }
 
 /** The grid itself; the pinch zoom composes a second, inert one in another density. */

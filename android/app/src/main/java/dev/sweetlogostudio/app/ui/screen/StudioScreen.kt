@@ -1,6 +1,10 @@
 package dev.sweetlogostudio.app.ui.screen
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -52,6 +56,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.platform.LocalContext
 import dev.sweetlogostudio.app.core.anim.FrameSource
+import dev.sweetlogostudio.app.core.anim.PlanePool
+import dev.sweetlogostudio.app.core.anim.SequentialVideoDecoder
+import dev.sweetlogostudio.app.core.anim.VideoFrameSource
+import dev.sweetlogostudio.app.core.anim.fitWithin
+import dev.sweetlogostudio.app.core.anim.yuvToArgb
 import dev.sweetlogostudio.app.core.anim.loopFrameIndexAt
 import dev.sweetlogostudio.app.core.codec.BootAnimBuilder
 import dev.sweetlogostudio.app.data.model.StepItem
@@ -59,7 +68,9 @@ import dev.sweetlogostudio.app.data.model.StepStatus
 import dev.sweetlogostudio.app.data.model.StudioEditorState
 import dev.sweetlogostudio.app.ui.component.rememberIsStarted
 import dev.sweetlogostudio.app.ui.theme.LocalMonoFontFamily
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
@@ -159,7 +170,7 @@ fun StudioScreen(
 
     val frameStepMs = if (studio.animFps == 24) 42L else 33L
 
-    val livePreview = rememberStudioPreviewPlayer(studio)
+    val livePreview = rememberStudioPreviewPlayer(studio, paused = uiState.conversionProgress?.running == true)
     val displayedPreview = livePreview ?: compositedPreview
 
     val ctaLabel = when {
@@ -776,18 +787,20 @@ private const val PREVIEW_W = 360
 private const val PREVIEW_H = 800
 
 /**
- * Live Studio preview: steps the composited frame at the chosen fps over
- * animStartMs..animStartMs+duration (looping) using a [FrameSource], at low-res 360 px.
+ * Live looping preview of the exact composite while an animated source is loaded: cycles
+ * animStartMs..animStartMs+duration (looping), at low-res 360 px. A video plays through the
+ * sequential hardware decoder; GIF, WebP and videos it cannot read go through a [FrameSource].
  * Returns null (caller shows the static composite) for stills or while the source opens.
  * At most the current frame plus one pending-recycle bitmap are alive.
  */
 @Composable
-private fun rememberStudioPreviewPlayer(studio: StudioEditorState): Bitmap? {
+private fun rememberStudioPreviewPlayer(studio: StudioEditorState, paused: Boolean): Bitmap? {
     val context = LocalContext.current.applicationContext
     val started = rememberIsStarted()
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     val uri = studio.sourceUri
-    val active = studio.isAnimated && uri != null && started
+    // Paused while encoding: the build needs the decoder and every core.
+    val active = studio.isAnimated && uri != null && started && !paused
 
     LaunchedEffect(
         uri, active, studio.animStartMs, studio.animDurationSec, studio.animFps,
@@ -802,15 +815,36 @@ private fun rememberStudioPreviewPlayer(studio: StudioEditorState): Bitmap? {
             runCatching { FrameSource.open(context, uri, studio.sourceName) }.getOrNull()
         } ?: return@LaunchedEffect
         var graveyard: Bitmap? = null
+        /** Puts [next] on screen on a frame boundary; the one it replaces is freed a frame later. */
+        suspend fun show(next: Bitmap) = withContext(Dispatchers.Main.immediate) {
+            withFrameMillis { }
+            graveyard?.let { if (!it.isRecycled) it.recycle() }
+            graveyard = frame
+            frame = next
+        }
+        fun compose(picture: Bitmap): Bitmap = BootAnimBuilder.renderComposite(
+            source = picture, width = PREVIEW_W, height = PREVIEW_H,
+            fit = studio.fit, scalePct = studio.scale,
+            offXPct = studio.offsetX, offYPct = studio.offsetY,
+            bgColor = studio.backgroundColor,
+            showFooter = studio.showFooter, showGuides = studio.showGuides
+        )
         try {
             val fps = studio.animFps.coerceAtLeast(1)
             val count = (studio.animDurationSec * fps).toInt().coerceAtLeast(1)
+            if (source is VideoFrameSource) {
+                try {
+                    playVideoPreview(context, uri, studio.animStartMs, fps, count, ::compose, ::show)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("StudioPreview", "Fast decoder not usable for the preview", e)
+                }
+            }
             val t0 = withFrameMillis { it }
             var last = -1
             while (true) {
                 val now = withFrameMillis { it }
-                graveyard?.let { if (!it.isRecycled) it.recycle() }
-                graveyard = null
                 val idx = loopFrameIndexAt(now - t0, fps, count, true)
                 if (idx == last) continue
                 val timeMs = studio.animStartMs + idx * 1000L / fps
@@ -818,21 +852,14 @@ private fun rememberStudioPreviewPlayer(studio: StudioEditorState): Bitmap? {
                     runCatching {
                         val raw = source.frameAt(timeMs)
                         try {
-                            BootAnimBuilder.renderComposite(
-                                source = raw, width = PREVIEW_W, height = PREVIEW_H,
-                                fit = studio.fit, scalePct = studio.scale,
-                                offXPct = studio.offsetX, offYPct = studio.offsetY,
-                                bgColor = studio.backgroundColor,
-                                showFooter = studio.showFooter, showGuides = studio.showGuides
-                            )
+                            compose(raw)
                         } finally {
                             raw.recycle()
                         }
                     }.getOrNull()
                 }
                 if (composed != null) {
-                    graveyard = frame
-                    frame = composed
+                    show(composed)
                     last = idx
                 }
             }
@@ -841,6 +868,47 @@ private fun rememberStudioPreviewPlayer(studio: StudioEditorState): Bitmap? {
         }
     }
     return frame
+}
+
+/** Plays the clip over and over, one decoder pass per loop. Returns only by throwing. */
+private suspend fun playVideoPreview(
+    context: Context,
+    uri: Uri,
+    startMs: Long,
+    fps: Int,
+    count: Int,
+    compose: (Bitmap) -> Bitmap,
+    show: suspend (Bitmap) -> Unit
+) = withContext(Dispatchers.IO) {
+    SequentialVideoDecoder(context, uri).use { decoder ->
+        val targetsUs = LongArray(count) { startMs * 1000L + it * 1_000_000L / fps }
+        val pool = PlanePool()
+        val turned = decoder.rotation == 90 || decoder.rotation == 270
+        var pixels = IntArray(0)
+        while (true) {
+            val loopStart = SystemClock.elapsedRealtime()
+            decoder.decode(targetsUs, pool, beforeCopy = {}) { picture, color, outputs ->
+                val (width, height) = fitWithin(
+                    if (turned) picture.height else picture.width,
+                    if (turned) picture.width else picture.height,
+                    PREVIEW_W,
+                    PREVIEW_H
+                )
+                if (pixels.size < width * height) pixels = IntArray(width * height)
+                yuvToArgb(picture, color, decoder.rotation, width, height, pixels)
+                pool.give(picture)
+                val small = Bitmap.createBitmap(pixels, 0, width, width, height, Bitmap.Config.ARGB_8888)
+                val composed = try {
+                    compose(small)
+                } finally {
+                    small.recycle()
+                }
+                delay(outputs.first * 1000L / fps - (SystemClock.elapsedRealtime() - loopStart))
+                show(composed)
+            }
+            delay(count * 1000L / fps - (SystemClock.elapsedRealtime() - loopStart))
+        }
+    }
 }
 
 @Composable

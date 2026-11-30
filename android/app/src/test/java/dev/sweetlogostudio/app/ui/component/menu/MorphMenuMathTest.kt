@@ -1,44 +1,73 @@
 package dev.sweetlogostudio.app.ui.component.menu
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MorphMenuMathTest {
     private val frames = (0..700 step 8).map { it / 1000f }
 
+    private val button = MorphProgress(0f, 0f)
+    private val menu = MorphProgress(1f, 1f)
+
     @Test
     fun openStartsAtTheButtonAndSettlesOpen() {
-        assertEquals(0f, morphOpen(0f, 0f).width, 1e-4f)
-        assertEquals(0f, morphOpen(0f, 0f).height, 1e-4f)
-        assertEquals(MorphProgress(1f, 1f), morphOpen(0f, 0.71f))
+        assertEquals(0f, morphOpen(button, 0f).width, 1e-4f)
+        assertEquals(0f, morphOpen(button, 0f).height, 1e-4f)
+        assertEquals(menu, morphOpen(button, 0.71f))
     }
 
     @Test
     fun widthLeadsHeight() {
-        val p = morphOpen(0f, 0.08f)
+        val p = morphOpen(button, 0.08f)
         assertTrue(p.width > p.height)
     }
 
     @Test
     fun openOvershootsSlightly() {
-        val peak = frames.maxOf { morphOpen(0f, it).width }
+        val peak = frames.maxOf { morphOpen(button, it).width }
         assertTrue("peak $peak", peak > 1.005f && peak < 1.04f)
     }
 
     @Test
-    fun closePoursBackIntoTheButton() {
-        assertEquals(MorphProgress(1f, 1f), morphClose(1f, 0f))
-        assertEquals(MorphProgress(0f, 0f), morphClose(1f, 0.2f))
-        val mid = morphClose(1f, 0.1f)
+    fun anInterruptedAnimationContinuesWithoutAJump() {
+        // Width leads height, so mid-way the two differ; neither may snap to the other.
+        val midway = MorphProgress(0.9f, 0.5f)
+        assertEquals(midway.width, morphOpen(midway, 0f).width, 1e-4f)
+        assertEquals(midway.height, morphOpen(midway, 0f).height, 1e-4f)
+        assertEquals(midway, morphClose(midway, 0f))
+    }
+
+    @Test
+    fun closeIsBackInTheButtonQuickly() {
+        assertTrue(MorphCloseSeconds <= 0.16f)
+        assertEquals(menu, morphClose(menu, 0f))
+        assertEquals(button, morphClose(menu, MorphCloseSeconds))
+        val mid = morphClose(menu, MorphCloseSeconds / 2f)
         assertTrue(mid.width < mid.height)
     }
 
     @Test
-    fun buttonWobblesOnlyAfterTheMenuIsBack() {
-        assertEquals(0f, morphWobble(1f, 0.1f), 0f)
-        assertTrue(morphWobble(1f, 0.24f) > 0.02f)
-        assertTrue(kotlin.math.abs(morphWobble(1f, 0.65f)) < 0.003f)
+    fun surfaceHasTheButtonsColourWhenItIsTheButton() {
+        assertEquals(0f, morphColorMix(0f), 0f)
+        assertEquals(0f, morphColorMix(0.05f), 0f)
+        assertEquals(1f, morphColorMix(0.7f), 0f)
+        assertEquals(1f, morphColorMix(1.03f), 0f)
+    }
+
+    @Test
+    fun rowsTakeTapsOnlyOnceTheyCanBeSeen() {
+        assertFalse(morphRowsActive(0.1f, opening = true))
+        assertTrue(morphRowsActive(0.7f, opening = true))
+        assertFalse(morphRowsActive(1f, opening = false))
+    }
+
+    @Test
+    fun buttonSquashStartsAtRestAndDiesOut() {
+        assertEquals(0f, morphWobble(1f, 0f), 0f)
+        assertTrue(morphWobble(1f, 0.04f) > 0.02f)
+        assertTrue(kotlin.math.abs(morphWobble(1f, MorphWobbleSeconds)) < 0.003f)
     }
 
     @Test

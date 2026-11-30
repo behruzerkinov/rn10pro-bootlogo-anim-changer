@@ -8,15 +8,20 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
 import dev.sweetlogostudio.app.core.anim.AnimatedImageFrameSource
 import dev.sweetlogostudio.app.core.anim.FrameSource
+import dev.sweetlogostudio.app.core.anim.PlanePool
+import dev.sweetlogostudio.app.core.anim.SequentialVideoDecoder
+import dev.sweetlogostudio.app.core.anim.fitWithin
+import dev.sweetlogostudio.app.core.anim.yuvToArgb
 import dev.sweetlogostudio.app.core.anim.StillFrameSource
 import dev.sweetlogostudio.app.core.anim.VideoFrameSource
 import dev.sweetlogostudio.app.data.model.AnimEndMode
 import dev.sweetlogostudio.app.data.model.FitMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
@@ -53,6 +58,7 @@ data class BootAnimBuildResult(
 )
 
 object BootAnimBuilder {
+    private const val TAG = "BootAnim"
     const val TARGET_WIDTH = LogoFormat.BMP_WIDTH
     const val TARGET_HEIGHT = LogoFormat.BMP_HEIGHT
     const val JPEG_QUALITY = 85
@@ -267,107 +273,50 @@ object BootAnimBuilder {
         val safeFps = fps.coerceIn(1, 120)
         val totalFrames = max(1, (durationSec * safeFps).roundToInt()).coerceAtMost(MAX_FRAMES)
 
-        var openedSource: FrameSource? = null
-
         outZipFile.parentFile?.mkdirs()
         val tmpZip = File(outZipFile.parentFile, "${outZipFile.name}.tmp.${System.nanoTime()}")
-        val batchSize = 4
-        val compositePool = Array(batchSize) {
-            Bitmap.createBitmap(TARGET_WIDTH, TARGET_HEIGHT, Bitmap.Config.ARGB_8888)
-        }
-        var firstPreviewJpeg: ByteArray? = null
-        var lastFrameJpeg: ByteArray? = null
+
+        val job = EncodeJob(
+            totalFrames = totalFrames,
+            fps = safeFps,
+            endMode = endMode,
+            draw = { target, source ->
+                renderCompositeInto(
+                    target = target,
+                    source = source,
+                    fit = fit,
+                    scalePct = scalePct,
+                    offXPct = offXPct,
+                    offYPct = offYPct,
+                    bgColor = bgColor,
+                    showFooter = showFooter,
+                    showGuides = false
+                )
+            },
+            zipFile = tmpZip,
+            onProgress = onProgress
+        )
 
         try {
-            val frameSource = FrameSource.open(context, sourceUri).also { openedSource = it }
-            if (frameSource is StillFrameSource || frameSource.durationMs <= 0L) {
-                throw IllegalStateException("Could not read animation frames")
-            }
-            val descText = when (endMode) {
-                AnimEndMode.Loop -> "$TARGET_WIDTH $TARGET_HEIGHT $safeFps\np 0 0 part0\n"
-                AnimEndMode.Hold -> "$TARGET_WIDTH $TARGET_HEIGHT $safeFps\nc 1 0 part0\np 0 0 part1\n"
-            }.toByteArray(StandardCharsets.UTF_8)
-
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(tmpZip), 65536)).use { zos ->
-                writeStoredZipEntry(zos, "desc.txt", descText)
-                var writtenBytes = descText.size.toLong()
-                val previewStep = max(1, totalFrames / 60)
-
-                var base = 0
-                while (base < totalFrames) {
-                    coroutineContext.ensureActive()
-                    val count = min(batchSize, totalFrames - base)
-                    val rawFrames = ArrayList<Bitmap>(count)
-                    for (k in 0 until count) {
-                        val frameTimeMs = startMs + (((base + k) * 1000.0) / safeFps).toLong()
-                        rawFrames.add(frameSource.frameAt(frameTimeMs))
-                    }
-
-                    val encodedBatch = (0 until count).map { k ->
-                        async(Dispatchers.Default) {
-                            val bmp = compositePool[k]
-                            val raw = rawFrames[k]
-                            try {
-                                renderCompositeInto(
-                                    target = bmp,
-                                    source = raw,
-                                    fit = fit,
-                                    scalePct = scalePct,
-                                    offXPct = offXPct,
-                                    offYPct = offYPct,
-                                    bgColor = bgColor,
-                                    showFooter = showFooter,
-                                    showGuides = false
-                                )
-                            } finally {
-                                if (!raw.isRecycled) raw.recycle()
-                            }
-                            val baos = ByteArrayOutputStream(256 * 1024)
-                            bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, baos)
-                            val bytes = baos.toByteArray()
-                            val idx = base + k
-                            val uiThumb = if (idx == 0 || idx == totalFrames - 1 || idx % previewStep == 0) {
-                                Bitmap.createScaledBitmap(bmp, 270, 600, true)
-                            } else {
-                                null
-                            }
-                            bytes to uiThumb
-                        }
-                    }.awaitAll()
-
-                    for (k in 0 until count) {
-                        val i = base + k
-                        val (frameBytes, uiThumb) = encodedBatch[k]
-                        writtenBytes += frameBytes.size
-                        if (writtenBytes > MAX_SAFE_ZIP_BYTES) {
-                            uiThumb?.recycle()
-                            throw IllegalStateException(
-                                "Animation exceeds 80 MB safe RAM limit — shorten duration or lower FPS"
-                            )
-                        }
-
-                        if (i == 0) {
-                            val thumb = Bitmap.createScaledBitmap(compositePool[0], 270, 600, true)
-                            val thumbOut = ByteArrayOutputStream(32 * 1024)
-                            thumb.compress(Bitmap.CompressFormat.JPEG, 86, thumbOut)
-                            firstPreviewJpeg = thumbOut.toByteArray()
-                            if (thumb !== compositePool[0]) thumb.recycle()
-                        }
-                        lastFrameJpeg = frameBytes
-
-                        val entryName = String.format(Locale.US, "part0/%05d.jpg", i)
-                        writeStoredZipEntry(zos, entryName, frameBytes)
-
-                        val fraction = (i + 1).toFloat() / totalFrames.toFloat()
-                        onProgress(fraction, uiThumb)
-                    }
-                    base += count
+            val written = FrameSource.open(context, sourceUri).use { frameSource ->
+                if (frameSource is StillFrameSource || frameSource.durationMs <= 0L) {
+                    throw IllegalStateException("Could not read animation frames")
                 }
-
-                if (endMode == AnimEndMode.Hold && lastFrameJpeg != null) {
-                    writeStoredZipEntry(zos, "part1/00000.jpg", lastFrameJpeg)
+                val fast = if (frameSource is VideoFrameSource) {
+                    try {
+                        encodeVideo(context, sourceUri, startMs, job)
+                    } catch (t: Throwable) {
+                        // Cancelled, or too big however it is read: nothing to retry.
+                        if (t is CancellationException || t is AnimationTooLarge) throw t
+                        coroutineContext.ensureActive()
+                        Log.w(TAG, "Fast decoder not usable, using the system frame reader", t)
+                        tmpZip.delete()
+                        null
+                    }
+                } else {
+                    null
                 }
-                zos.finish()
+                fast ?: encodeFrameByFrame(frameSource, startMs, job)
             }
 
             if (outZipFile.exists() && !outZipFile.delete()) {
@@ -381,7 +330,7 @@ object BootAnimBuilder {
             val sha = LogoFormat.sha256Hex(outZipFile)
             BootAnimBuildResult(
                 zipFile = outZipFile,
-                previewJpeg = firstPreviewJpeg ?: lastFrameJpeg ?: ByteArray(0),
+                previewJpeg = written.firstPreviewJpeg,
                 frameCount = totalFrames,
                 fps = safeFps,
                 mode = endMode,
@@ -391,10 +340,144 @@ object BootAnimBuilder {
         } catch (t: Throwable) {
             tmpZip.delete()
             throw t
-        } finally {
-            runCatching { openedSource?.close() }
-            compositePool.forEach { if (!it.isRecycled) it.recycle() }
         }
+    }
+
+    private class EncodeJob(
+        val totalFrames: Int,
+        val fps: Int,
+        val endMode: AnimEndMode,
+        val draw: (target: Bitmap, source: Bitmap) -> Unit,
+        val zipFile: File,
+        val onProgress: (Float, Bitmap?) -> Unit
+    )
+
+    private class WrittenZip(val firstPreviewJpeg: ByteArray)
+
+    /** One compressed picture and the output frames that show it. */
+    private class EncodedFrame(
+        val outputs: IntRange,
+        val jpeg: ByteArray,
+        val thumbAt: Int,
+        val thumb: Bitmap?,
+        val firstPreviewJpeg: ByteArray?
+    )
+
+    private class AnimationTooLarge :
+        IllegalStateException("Animation exceeds 80 MB safe RAM limit — shorten duration or lower FPS")
+
+    /** The fast path: one pass over the video on the hardware decoder. */
+    private suspend fun encodeVideo(context: Context, uri: Uri, startMs: Long, job: EncodeJob): WrittenZip =
+        SequentialVideoDecoder(context, uri).use { decoder ->
+            val targetsUs = LongArray(job.totalFrames) { startMs * 1000L + it * 1_000_000L / job.fps }
+            val heap = Runtime.getRuntime().maxMemory()
+            val workers = workerCount(Runtime.getRuntime().availableProcessors(), heap)
+            val pool = PlanePool()
+            val turned = decoder.rotation == 90 || decoder.rotation == 270
+            writeZip(job, workers, sourcesInFlight(decoder.frameBytes, workers, heap)) { submitter ->
+                decoder.decode(targetsUs, pool, beforeCopy = submitter::awaitRoom) { frame, color, outputs ->
+                    submitter.submit { slot, sourceFreed ->
+                        val (width, height) = fitWithin(
+                            if (turned) frame.height else frame.width,
+                            if (turned) frame.width else frame.height,
+                            TARGET_WIDTH,
+                            TARGET_HEIGHT
+                        )
+                        val pixels = slot.pixels(width * height)
+                        yuvToArgb(frame, color, decoder.rotation, width, height, pixels)
+                        pool.give(frame)
+                        sourceFreed()
+                        val source = slot.scratch(width, height)
+                        source.setPixels(pixels, 0, width, 0, 0, width, height)
+                        encodeFrame(job, slot.composite, source, outputs)
+                    }
+                }
+            }
+        }
+
+    /** GIF and WebP, and videos the fast path cannot read. Only the drawing runs in parallel. */
+    private suspend fun encodeFrameByFrame(source: FrameSource, startMs: Long, job: EncodeJob): WrittenZip {
+        val workers = workerCount(Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory())
+        return writeZip(job, workers, workers + 1) { submitter ->
+            for (index in 0 until job.totalFrames) {
+                coroutineContext.ensureActive()
+                submitter.awaitRoom()
+                val raw = source.frameAt(startMs + ((index * 1000.0) / job.fps).toLong())
+                submitter.submit { slot, sourceFreed ->
+                    try {
+                        encodeFrame(job, slot.composite, raw, index..index)
+                    } finally {
+                        raw.recycle()
+                        sourceFreed()
+                    }
+                }
+            }
+        }
+    }
+
+    /** Runs on a worker. */
+    private fun encodeFrame(job: EncodeJob, composite: Bitmap, source: Bitmap, outputs: IntRange): EncodedFrame {
+        job.draw(composite, source)
+        val baos = ByteArrayOutputStream(256 * 1024)
+        composite.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, baos)
+
+        val previewStep = max(1, job.totalFrames / 60)
+        val thumbAt = outputs.firstOrNull { it % previewStep == 0 || it == job.totalFrames - 1 } ?: -1
+        val thumb = if (thumbAt >= 0) Bitmap.createScaledBitmap(composite, 270, 600, true) else null
+        val firstPreview = if (0 in outputs) {
+            val small = Bitmap.createScaledBitmap(composite, 270, 600, true)
+            val out = ByteArrayOutputStream(32 * 1024)
+            small.compress(Bitmap.CompressFormat.JPEG, 86, out)
+            if (small !== composite) small.recycle()
+            out.toByteArray()
+        } else {
+            null
+        }
+        return EncodedFrame(outputs, baos.toByteArray(), thumbAt, thumb, firstPreview)
+    }
+
+    private suspend fun writeZip(
+        job: EncodeJob,
+        workers: Int,
+        sources: Int,
+        produce: suspend (FrameSubmitter) -> Unit
+    ): WrittenZip {
+        val descText = when (job.endMode) {
+            AnimEndMode.Loop -> "$TARGET_WIDTH $TARGET_HEIGHT ${job.fps}\np 0 0 part0\n"
+            AnimEndMode.Hold -> "$TARGET_WIDTH $TARGET_HEIGHT ${job.fps}\nc 1 0 part0\np 0 0 part1\n"
+        }.toByteArray(StandardCharsets.UTF_8)
+
+        var firstPreviewJpeg: ByteArray? = null
+        var lastFrameJpeg: ByteArray? = null
+        var written = 0
+        val startedAt = SystemClock.elapsedRealtime()
+
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(job.zipFile), 65536)).use { zos ->
+            writeStoredZipEntry(zos, "desc.txt", descText)
+            var writtenBytes = descText.size.toLong()
+
+            runOrderedPipeline<EncodedFrame>(workers, sources, TARGET_WIDTH, TARGET_HEIGHT, produce) { frame ->
+                check(frame.outputs.first == written) { "Frames arrived out of order" }
+                firstPreviewJpeg = firstPreviewJpeg ?: frame.firstPreviewJpeg
+                lastFrameJpeg = frame.jpeg
+                for (i in frame.outputs) {
+                    writtenBytes += frame.jpeg.size
+                    if (writtenBytes > MAX_SAFE_ZIP_BYTES) throw AnimationTooLarge()
+                    writeStoredZipEntry(zos, String.format(Locale.US, "part0/%05d.jpg", i), frame.jpeg)
+                    written++
+                    job.onProgress(written.toFloat() / job.totalFrames, frame.thumb.takeIf { i == frame.thumbAt })
+                }
+            }
+            check(written == job.totalFrames) { "Could not read animation frames" }
+
+            val last = lastFrameJpeg
+            if (job.endMode == AnimEndMode.Hold && last != null) {
+                writeStoredZipEntry(zos, "part1/00000.jpg", last)
+            }
+            zos.finish()
+        }
+        Log.i(TAG, "$written frames in ${SystemClock.elapsedRealtime() - startedAt} ms on $workers workers")
+        return WrittenZip(firstPreviewJpeg ?: lastFrameJpeg ?: ByteArray(0))
     }
 
     private fun writeStoredZipEntry(zos: ZipOutputStream, name: String, data: ByteArray) {

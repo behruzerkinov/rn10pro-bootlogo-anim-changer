@@ -53,6 +53,9 @@ fun AppSurface(
     Box(modifier.appSurface(shape, mode, palette, backdrop, solidColor ?: palette.card), content = content)
 }
 
+internal fun surfaceTint(palette: AppPalette, solidColor: Color, tintAlpha: Float = 0.72f): Color =
+    (if (tintAlpha > 0.72f) solidColor else palette.page).copy(alpha = tintAlpha)
+
 /** The [AppSurface] background as a modifier, for components that need their own layout. */
 internal fun Modifier.appSurface(
     shape: Shape,
@@ -62,6 +65,8 @@ internal fun Modifier.appSurface(
     solidColor: Color,
     /** How much of the page colour lies over the blur; menus use more so text never fights what is behind. */
     tintAlpha: Float = 0.72f,
+    /** What lies over the blur; a surface changing from one look to another passes its mix. */
+    tint: Color = surfaceTint(palette, solidColor, tintAlpha),
 ): Modifier =
     if (mode == SurfaceMode.Blur && backdrop != null) {
         this
@@ -69,7 +74,7 @@ internal fun Modifier.appSurface(
                 backdrop = backdrop,
                 shape = { shape },
                 effects = { blur(24.dp.toPx(), 24.dp.toPx()) },
-                onDrawSurface = { drawRect((if (tintAlpha > 0.72f) solidColor else palette.page).copy(alpha = tintAlpha)) },
+                onDrawSurface = { drawRect(tint) },
             )
             .border(AppDimens.Hairline, palette.hairline.copy(alpha = 0.6f), shape)
             .clip(shape)

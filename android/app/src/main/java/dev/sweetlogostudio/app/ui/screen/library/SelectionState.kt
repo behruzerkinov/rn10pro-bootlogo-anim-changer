@@ -16,6 +16,10 @@ fun SelectionState.toggle(id: String, selectable: Boolean): SelectionState {
     return copy(active = true, ids = if (id in ids) ids - id else ids + id)
 }
 
+/** "Select all": [selectable] are the ids that may be chosen. */
+fun SelectionState.selectAll(selectable: List<String>): SelectionState =
+    copy(active = true, ids = selectable.toSet())
+
 /** Long-press: enters selection mode, selecting [id] when it is selectable. */
 fun SelectionState.enter(id: String, selectable: Boolean): SelectionState =
     copy(active = true, ids = if (selectable) ids + id else ids)

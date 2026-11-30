@@ -21,12 +21,22 @@ class GridZoomMathTest {
     }
 
     @Test fun columnStepsStopAtBothEnds() {
-        assertEquals(1, fewerColumns(3))
-        assertEquals(3, fewerColumns(5))
+        assertEquals(2, fewerColumns(3))
+        assertEquals(3, fewerColumns(4))
         assertNull(fewerColumns(1))
-        assertEquals(3, moreColumns(1))
-        assertEquals(5, moreColumns(3))
-        assertNull(moreColumns(5))
+        assertEquals(2, moreColumns(1))
+        assertEquals(4, moreColumns(3))
+        assertNull(moreColumns(4))
+    }
+
+    @Test fun columnsGoOneAtATimeFromOneToFour() {
+        assertEquals(listOf(1, 2, 3, 4), ZoomColumns)
+    }
+
+    @Test fun onePinchReachesOnlyTheNeighbouringCounts() {
+        assertEquals(2..4, reachableColumns(3))
+        assertEquals(1..2, reachableColumns(1))
+        assertEquals(3..4, reachableColumns(4))
     }
 
     @Test fun cellsAndGapsFillTheWidth() {
@@ -34,12 +44,27 @@ class GridZoomMathTest {
         assertEquals(1080f, cellWidth(1080f, 1, 6f), 0.001f)
     }
 
-    @Test fun rubberBandResistsOnlyOutsideTheLimitsAndInverts() {
-        assertEquals(500f, rubberSize(500f, 200f, 1080f), 0.001f)
-        assertTrue(rubberSize(2000f, 200f, 1080f) in 1080f..1400f)
-        assertTrue(rubberSize(100f, 200f, 1080f) in 150f..200f)
-        assertEquals(2000f, rubberSizeInverse(rubberSize(2000f, 200f, 1080f), 200f, 1080f), 1f)
-        assertEquals(100f, rubberSizeInverse(rubberSize(100f, 200f, 1080f), 200f, 1080f), 0.5f)
+    @Test fun aPinchStopsExactlyAtTheNeighbouringCellSizes() {
+        // From 3 columns of a 1080 px grid: no bigger than the 2-column cell, no smaller than the 4-column one.
+        assertEquals(537f, pinchSize(5000f, 3, 1080f, 6f), 0.001f)
+        assertEquals(265.5f, pinchSize(1f, 3, 1080f, 6f), 0.001f)
+        assertEquals(400f, pinchSize(400f, 3, 1080f, 6f), 0.001f)
+    }
+
+    @Test fun atEitherEndAPinchOutwardsChangesNothing() {
+        assertEquals(1080f, pinchSize(5000f, 1, 1080f, 6f), 0.001f)
+        assertEquals(265.5f, pinchSize(1f, 4, 1080f, 6f), 0.001f)
+    }
+
+    @Test fun atTheLimitTheCellIsExactlyTheLaidOutOne() {
+        // 4 columns work out at 265.5 px each; the grid lays this cell out 265 or 266 px wide.
+        assertEquals(265f, laidOutSize(265.5f, resting = 358f, nominal = 265.5f, laidOut = 265f), 0f)
+        assertEquals(358f, laidOutSize(358f, resting = 358f, nominal = 265.5f, laidOut = 265f), 0f)
+        assertEquals(311.5f, laidOutSize(311.75f, resting = 358f, nominal = 265.5f, laidOut = 265f), 0.01f)
+    }
+
+    @Test fun withNowhereToZoomTheCellKeepsItsRestingSize() {
+        assertEquals(266f, laidOutSize(265.5f, resting = 266f, nominal = null, laidOut = null), 0f)
     }
 
     @Test fun zoomStartsOnTheRestingCellAndEndsOnTheTargetCell() {

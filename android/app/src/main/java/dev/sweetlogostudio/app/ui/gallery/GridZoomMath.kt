@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.pow
 
 /**
  * Pure maths for the pinch that changes the grid density. The whole zoom is described by one number,
@@ -12,7 +11,7 @@ import kotlin.math.pow
  */
 
 /** Column counts a pinch steps through, biggest tiles first. */
-internal val ZoomColumns = listOf(1, 3, 5)
+internal val ZoomColumns = listOf(1, 2, 3, 4)
 
 internal const val DEFAULT_COLUMNS = 3
 
@@ -22,27 +21,36 @@ internal fun fewerColumns(columns: Int): Int? = ZoomColumns.lastOrNull { it < co
 /** The next density with smaller tiles, or null at the end. */
 internal fun moreColumns(columns: Int): Int? = ZoomColumns.firstOrNull { it > columns }
 
+/** The densities one pinch can reach from [columns]: one step either way, never further. */
+internal fun reachableColumns(columns: Int): IntRange =
+    (fewerColumns(columns) ?: columns)..(moreColumns(columns) ?: columns)
+
 internal fun cellWidth(gridWidth: Float, columns: Int, gap: Float): Float =
     (gridWidth - (columns - 1) * gap) / columns
 
-private const val OVER_BIG = 0.25f
-private const val OVER_SMALL = 0.35f
-
-/** Cell size shown for a finger size [raw]: free between [min] and [max], resisted beyond them. */
-internal fun rubberSize(raw: Float, min: Float, max: Float): Float = when {
-    raw > max && max > 0f -> max * (raw / max).pow(OVER_BIG)
-    raw < min && min > 0f -> min * (raw / min).pow(OVER_SMALL)
-    else -> raw
+/**
+ * The anchor cell's size for a pinch asking for [raw] from a grid of [columns]. It stops dead at
+ * the neighbouring densities: nothing stretches past the step and springs back.
+ */
+internal fun pinchSize(raw: Float, columns: Int, gridWidth: Float, gap: Float): Float {
+    val reach = reachableColumns(columns)
+    return raw.coerceIn(cellWidth(gridWidth, reach.last, gap), cellWidth(gridWidth, reach.first, gap))
 }
 
-/** Inverse of [rubberSize], so a caught spring does not jump. */
-internal fun rubberSizeInverse(size: Float, min: Float, max: Float): Float = when {
-    size > max && max > 0f -> max * (size / max).pow(1f / OVER_BIG)
-    size < min && min > 0f -> min * (size / min).pow(1f / OVER_SMALL)
-    else -> size
-}
+/**
+ * The cell size to draw. A pinch runs between [resting] and [nominal], the target density's exact
+ * cell width, but the grid lays cells out in whole pixels ([laidOut]): the way travelled is mapped
+ * onto that, so a pinch at its limit shows the final layout to the pixel. Without a target the cell
+ * stays as it is.
+ */
+internal fun laidOutSize(size: Float, resting: Float, nominal: Float?, laidOut: Float?): Float =
+    if (nominal == null || laidOut == null) {
+        resting
+    } else {
+        resting + zoomFraction(size, resting, nominal).coerceIn(0f, 1f) * (laidOut - resting)
+    }
 
-/** How far a cell of [size] has gone from [from] to [to]; unclamped so springs may overshoot. */
+/** How far a cell of [size] has gone from [from] to [to]. */
 internal fun zoomFraction(size: Float, from: Float, to: Float): Float =
     if (abs(to - from) < 0.5f) 0f else (size - from) / (to - from)
 

@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import dev.sweetlogostudio.app.ui.component.kit.appSurface
 import dev.sweetlogostudio.app.ui.component.kit.isDark
+import dev.sweetlogostudio.app.ui.component.kit.surfaceTint
 import dev.sweetlogostudio.app.ui.theme.AppDimens
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
 import dev.sweetlogostudio.app.ui.theme.LocalSurfaceMode
@@ -95,7 +98,13 @@ internal class MorphMenuRequest(
     val icon: ImageVector,
     val iconTint: Color,
     val items: List<MorphMenuItem>,
+    /** How the button looks, which the shape must match whenever it is button sized. */
+    val fill: Color?,
+    val surface: Boolean,
 )
+
+/** The squash a button plays when its menu has just come back to it. */
+internal class MorphSquash(val owner: Any, val strength: Float)
 
 /** The one open menu. The button that opened it stays hidden while the menu is made of it. */
 @Stable
@@ -103,6 +112,8 @@ class MorphMenuState {
     internal var request by mutableStateOf<MorphMenuRequest?>(null)
         private set
     internal var opened by mutableStateOf(false)
+        private set
+    internal var squash by mutableStateOf<MorphSquash?>(null)
         private set
 
     /** True from the tap until the menu has poured back into its button. */
@@ -117,7 +128,8 @@ class MorphMenuState {
         opened = false
     }
 
-    internal fun finish() {
+    internal fun finish(strength: Float = 0f) {
+        squash = request?.let { MorphSquash(it.owner, strength) }
         request = null
         opened = false
     }
@@ -149,6 +161,16 @@ fun MorphMenuButton(
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    var wobble by remember { mutableFloatStateOf(0f) }
+    val squash = state?.squash?.takeIf { it.owner === owner }
+    LaunchedEffect(squash) {
+        if (squash == null || squash.strength <= 0f) return@LaunchedEffect
+        try {
+            playSeconds(MorphWobbleSeconds) { wobble = morphWobble(squash.strength, it) }
+        } finally {
+            wobble = 0f
+        }
+    }
 
     Box(
         modifier
@@ -160,8 +182,9 @@ fun MorphMenuButton(
                     pressed -> 0.7f
                     else -> 1f
                 }
-                scaleX = if (pressed) 0.94f else 1f
-                scaleY = scaleX
+                val press = if (pressed) 0.94f else 1f
+                scaleX = press * (1f + wobble * 0.5f)
+                scaleY = press * (1f - wobble)
             }
             .then(
                 when {
@@ -173,7 +196,8 @@ fun MorphMenuButton(
             .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
                 val at = coordinates[0]?.takeIf { it.isAttached } ?: return@clickable
                 // The unscaled layout box, not the pressed one.
-                state?.open(MorphMenuRequest(owner, Rect(at.positionInRoot(), at.size.toSize()), icon, iconTint, items()))
+                val anchor = Rect(at.positionInRoot(), at.size.toSize())
+                state?.open(MorphMenuRequest(owner, anchor, icon, iconTint, items(), fill, surface))
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -188,40 +212,36 @@ fun MorphMenuButton(
 @Composable
 fun MorphMenuHost(state: MorphMenuState, backdrop: Backdrop?, modifier: Modifier = Modifier) {
     val request = state.request ?: return
+    // Another button's menu starts from that button; the same button's carries on from where it is.
+    key(request.owner) { MorphMenuContent(state, request, backdrop, modifier) }
+}
+
+@Composable
+private fun MorphMenuContent(state: MorphMenuState, request: MorphMenuRequest, backdrop: Backdrop?, modifier: Modifier) {
     val palette = LocalAppPalette.current
     val mode = LocalSurfaceMode.current
     val density = LocalDensity.current
 
     var hostOrigin by remember { mutableStateOf(Offset.Zero) }
     var hostSize by remember { mutableStateOf(IntSize.Zero) }
-    var menuSize by remember(request) { mutableStateOf(IntSize.Zero) }
+    // Not keyed on the request: reopening lays the rows out at the same size, which is not reported again.
+    var menuSize by remember { mutableStateOf(IntSize.Zero) }
     var width by remember { mutableFloatStateOf(0f) }
     var height by remember { mutableFloatStateOf(0f) }
-    var wobble by remember { mutableFloatStateOf(0f) }
 
     BackHandler(enabled = state.opened) { state.close() }
 
     val ready = menuSize != IntSize.Zero && hostSize != IntSize.Zero
     LaunchedEffect(request, state.opened, ready) {
         if (!ready) return@LaunchedEffect
-        // Follow the system animation scale, as Telegram does.
-        val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
         val opening = state.opened
-        val from = max(width, height).coerceIn(0f, 1f)
-        val duration = if (opening) MorphOpenSeconds else MorphSettleSeconds
-        wobble = 0f
-        val start = withFrameNanos { it }
-        var t = 0f
-        while (t <= duration) {
-            val now = withFrameNanos { it }
-            t = if (scale <= 0f) duration + 1f else (now - start) / 1_000_000_000f / scale
+        val from = MorphProgress(width, height)
+        playSeconds(if (opening) MorphOpenSeconds else MorphCloseSeconds) { t ->
             val progress = if (opening) morphOpen(from, t) else morphClose(from, t)
             width = progress.width
             height = progress.height
-            if (!opening) wobble = morphWobble(from, t)
         }
-        wobble = 0f
-        if (!opening) state.finish()
+        if (!opening) state.finish(max(from.width, from.height).coerceIn(0f, 1f))
     }
 
     Box(
@@ -250,22 +270,32 @@ fun MorphMenuHost(state: MorphMenuState, backdrop: Backdrop?, modifier: Modifier
         )
         val progress = max(width, height).coerceIn(0f, 1f)
 
-        fun shapeRect(): Rect {
-            val rect = Rect(
-                lerp(anchor.left, end.left, width),
-                lerp(anchor.top, end.top, height),
-                lerp(anchor.right, end.right, width),
-                lerp(anchor.bottom, end.bottom, height),
-            )
-            val halfW = rect.width / 2f * (1f + wobble * 0.5f)
-            val halfH = rect.height / 2f * (1f - wobble)
-            return Rect(rect.center.x - halfW, rect.center.y - halfH, rect.center.x + halfW, rect.center.y + halfH)
-        }
-        val shape = shapeRect()
+        val shape = Rect(
+            lerp(anchor.left, end.left, width),
+            lerp(anchor.top, end.top, height),
+            lerp(anchor.right, end.right, width),
+            lerp(anchor.bottom, end.bottom, height),
+        )
         val radiusPx = min(
             min(shape.width, shape.height) / 2f,
             lerp(anchor.height / 2f, with(density) { MenuRadius.toPx() }, height.coerceIn(0f, 1f)),
         ).coerceAtLeast(0f)
+
+        // The shape wears the button's colour while it is the button, so handing back shows no change.
+        val mix = morphColorMix(progress)
+        val menuSolid = if (palette.isDark) palette.card else palette.page
+        val buttonSolid = when {
+            request.fill != null -> request.fill
+            request.surface -> palette.card
+            else -> menuSolid.copy(alpha = 0f)
+        }
+        val buttonTint = when {
+            request.fill != null -> request.fill
+            request.surface -> surfaceTint(palette, palette.card)
+            else -> menuSolid.copy(alpha = 0f)
+        }
+        val solid = lerp(buttonSolid, menuSolid, mix)
+        val shapePresence = if (request.surface || request.fill != null) 1f else mix
 
         Box(
             Modifier
@@ -275,16 +305,26 @@ fun MorphMenuHost(state: MorphMenuState, backdrop: Backdrop?, modifier: Modifier
                     val placeable = measurable.measure(Constraints.fixed(w, h))
                     layout(w, h) { placeable.place(IntOffset(shape.left.roundToInt(), shape.top.roundToInt())) }
                 }
-                .appSurface(
-                    RoundedCornerShape(with(density) { radiusPx.toDp() }),
-                    mode,
-                    palette,
-                    backdrop,
-                    if (palette.isDark) palette.card else palette.page,
-                    tintAlpha = MenuTintAlpha,
+                // A bare "..." has no glass: its shape appears as it grows.
+                .then(
+                    if (shapePresence > 0.01f) {
+                        Modifier
+                            .graphicsLayer { alpha = if (request.surface || request.fill != null) 1f else shapePresence }
+                            .appSurface(
+                                RoundedCornerShape(with(density) { radiusPx.toDp() }),
+                                mode,
+                                palette,
+                                backdrop,
+                                solid,
+                                tint = lerp(buttonTint, surfaceTint(palette, menuSolid, MenuTintAlpha), mix),
+                            )
+                    } else {
+                        Modifier
+                    },
                 )
-                // Taps on the menu's own padding must not close it.
-                .pointerInput(Unit) { detectTapGestures { } },
+                // Taps on the menu's own padding must not close it. While closing, nothing here takes
+                // taps, so the button underneath can be tapped again at once.
+                .then(if (state.opened) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier),
         ) {
             // The rows are laid out at full size and grow with the width from the button's corner.
             Box(
@@ -299,11 +339,10 @@ fun MorphMenuHost(state: MorphMenuState, backdrop: Backdrop?, modifier: Modifier
                         transformOrigin = TransformOrigin(1f, 0f)
                     },
             ) {
-                MenuRows(request.items) { item ->
-                    if (state.opened) {
-                        state.close()
-                        item.onClick()
-                    }
+                MenuRows(request.items, enabled = state.opened) { item ->
+                    val usable = morphRowsActive(max(width, height), state.opened)
+                    state.close()
+                    if (usable) item.onClick()
                 }
             }
         }
@@ -322,8 +361,8 @@ fun MorphMenuHost(state: MorphMenuState, backdrop: Backdrop?, modifier: Modifier
                     .graphicsLayer {
                         alpha = iconAlpha
                         val s = 1f - 0.15f * (progress / 0.3f).coerceIn(0f, 1f)
-                        scaleX = s * (1f + wobble * 0.5f)
-                        scaleY = s * (1f - wobble)
+                        scaleX = s
+                        scaleY = s
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -334,7 +373,7 @@ fun MorphMenuHost(state: MorphMenuState, backdrop: Backdrop?, modifier: Modifier
 }
 
 @Composable
-private fun MenuRows(items: List<MorphMenuItem>, onPick: (MorphMenuItem) -> Unit) {
+private fun MenuRows(items: List<MorphMenuItem>, enabled: Boolean, onPick: (MorphMenuItem) -> Unit) {
     val palette = LocalAppPalette.current
     val hasChecks = items.any { it.checked }
     Column(Modifier.widthIn(min = 220.dp, max = 280.dp).width(IntrinsicSize.Max).padding(vertical = 6.dp)) {
@@ -352,7 +391,13 @@ private fun MenuRows(items: List<MorphMenuItem>, onPick: (MorphMenuItem) -> Unit
                     .fillMaxWidth()
                     .height(RowHeight)
                     .background(if (pressed) palette.textPrimary.copy(alpha = 0.08f) else Color.Transparent)
-                    .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onPick(item) }
+                    .then(
+                        if (enabled) {
+                            Modifier.clickable(interactionSource = interaction, indication = null, role = Role.Button) { onPick(item) }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -379,5 +424,19 @@ private fun MenuRows(items: List<MorphMenuItem>, onPick: (MorphMenuItem) -> Unit
                 }
             }
         }
+    }
+}
+
+/** Calls [frame] once per frame with the seconds elapsed, ending exactly at [seconds]. */
+private suspend fun playSeconds(seconds: Float, frame: (Float) -> Unit) {
+    // Follow the system animation scale, as Telegram does.
+    val scale = currentCoroutineContext()[MotionDurationScale]?.scaleFactor ?: 1f
+    val start = withFrameNanos { it }
+    var t = 0f
+    while (t < seconds) {
+        val now = withFrameNanos { it }
+        t = if (scale <= 0f) seconds else min(seconds, (now - start) / 1_000_000_000f / scale)
+        // Past the end, so a spring that is still moving lands on its resting value.
+        frame(if (t >= seconds) seconds + 1e-3f else t)
     }
 }

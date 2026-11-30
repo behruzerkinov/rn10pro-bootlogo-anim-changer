@@ -15,10 +15,10 @@ import kotlin.math.sqrt
  */
 
 internal const val MorphOpenSeconds = 0.7f
-internal const val MorphCloseSeconds = 0.2f
+internal const val MorphCloseSeconds = 0.15f
 
-/** The close including the button's squash after it. */
-internal const val MorphSettleSeconds = 0.65f
+/** The button's squash after it has the menu back. It is the real button by then, ready for a tap. */
+internal const val MorphWobbleSeconds = 0.3f
 
 /** How far the shape is from the button (0) to the menu (1), per axis. */
 internal data class MorphProgress(val width: Float, val height: Float)
@@ -36,27 +36,35 @@ private fun smooth(from: Float, to: Float, x: Float): Float {
     return u * u * (3f - 2f * u)
 }
 
-/** Opening [t] seconds after the tap, starting from progress [from]. */
-internal fun morphOpen(from: Float, t: Float): MorphProgress {
+/** Opening [t] seconds after the tap, starting wherever the shape was ([from]). */
+internal fun morphOpen(from: MorphProgress, t: Float): MorphProgress {
     if (t > MorphOpenSeconds) return MorphProgress(1f, 1f)
+    val width = springStep(t, 0.78, 0.30)
+    val height = springStep(t - 0.02f, 0.80, 0.34)
     return MorphProgress(
-        width = from + (1f - from) * springStep(t, 0.78, 0.30),
-        height = from + (1f - from) * springStep(t - 0.02f, 0.80, 0.34),
+        width = from.width + (1f - from.width) * width,
+        height = from.height + (1f - from.height) * height,
     )
 }
 
-/** Closing [t] seconds after the dismiss, starting from progress [from]. */
-internal fun morphClose(from: Float, t: Float): MorphProgress = MorphProgress(
-    width = from * (1f - smooth(0f, 0.17f, t)),
-    height = from * (1f - smooth(0f, MorphCloseSeconds, t)),
+/** Closing [t] seconds after the dismiss, starting wherever the shape was ([from]). */
+internal fun morphClose(from: MorphProgress, t: Float): MorphProgress = MorphProgress(
+    width = from.width * (1f - smooth(0f, MorphCloseSeconds * 0.85f, t)),
+    height = from.height * (1f - smooth(0f, MorphCloseSeconds, t)),
 )
 
-/** The button's squash once the menu is back in it: wider by half of this, shorter by all of it. */
-internal fun morphWobble(from: Float, t: Float): Float {
-    val after = t - MorphCloseSeconds
-    if (after <= 0f) return 0f
-    return 0.07f * from * exp(-after / 0.11f) * sin((2 * PI).toFloat() * after / 0.17f)
-}
+/** The squash [t] seconds after the menu is back: wider by half of this, shorter by all of it. */
+internal fun morphWobble(strength: Float, t: Float): Float =
+    if (t <= 0f) 0f else 0.07f * strength * exp(-t / 0.07f) * sin((2 * PI).toFloat() * t / 0.16f)
+
+/** From the button's colour (0) to the menu's (1). Reaches 0 before the button takes over again. */
+internal fun morphColorMix(progress: Float): Float = smooth(0.08f, 0.6f, progress)
+
+/**
+ * Whether a tap on the rows picks one. Before they can be seen, a tap is the second of two quick
+ * taps on the button, and closes the menu instead.
+ */
+internal fun morphRowsActive(progress: Float, opening: Boolean): Boolean = opening && progress >= 0.55f
 
 /** The button's icon fades out in the first part of the way and comes back early on closing. */
 internal fun morphIconAlpha(progress: Float, opening: Boolean): Float =
