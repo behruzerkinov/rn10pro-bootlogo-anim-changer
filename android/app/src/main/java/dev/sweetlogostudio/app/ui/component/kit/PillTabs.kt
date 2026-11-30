@@ -151,6 +151,8 @@ internal fun PillCapsule(
     unselectedAlpha: Float,
     solidColor: Color,
     modifier: Modifier = Modifier,
+    /** Drawn over [item] and cross-faded in as the pill arrives (a tinted version of the item). */
+    selectedItem: (@Composable (Int) -> Unit)? = null,
     item: @Composable (Int) -> Unit,
 ) {
     val palette = LocalAppPalette.current
@@ -287,10 +289,23 @@ internal fun PillCapsule(
                                 latestOnSelect(index)
                                 true
                             }
-                        }
-                        .graphicsLayer { alpha = lerp(unselectedAlpha, 1f, dockSelection(pill(), index)) },
+                        },
                     contentAlignment = Alignment.Center,
-                ) { item(index) }
+                ) {
+                    Box(
+                        Modifier.graphicsLayer {
+                            val chosen = dockSelection(pill(), index)
+                            alpha = if (selectedItem == null) {
+                                lerp(unselectedAlpha, 1f, chosen)
+                            } else {
+                                unselectedAlpha * (1f - chosen)
+                            }
+                        },
+                    ) { item(index) }
+                    if (selectedItem != null) {
+                        Box(Modifier.graphicsLayer { alpha = dockSelection(pill(), index) }) { selectedItem(index) }
+                    }
+                }
             }
         }
     }

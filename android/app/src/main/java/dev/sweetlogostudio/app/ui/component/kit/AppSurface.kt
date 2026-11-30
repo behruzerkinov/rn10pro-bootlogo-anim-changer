@@ -11,6 +11,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,8 @@ internal fun Modifier.appSurface(
     palette: AppPalette,
     backdrop: Backdrop?,
     solidColor: Color,
+    /** How much of the page colour lies over the blur; menus use more so text never fights what is behind. */
+    tintAlpha: Float = 0.72f,
 ): Modifier =
     if (mode == SurfaceMode.Blur && backdrop != null) {
         this
@@ -66,7 +69,7 @@ internal fun Modifier.appSurface(
                 backdrop = backdrop,
                 shape = { shape },
                 effects = { blur(24.dp.toPx(), 24.dp.toPx()) },
-                onDrawSurface = { drawRect(palette.page.copy(alpha = 0.72f)) },
+                onDrawSurface = { drawRect((if (tintAlpha > 0.72f) solidColor else palette.page).copy(alpha = tintAlpha)) },
             )
             .border(AppDimens.Hairline, palette.hairline.copy(alpha = 0.6f), shape)
             .clip(shape)
@@ -76,6 +79,26 @@ internal fun Modifier.appSurface(
             .background(solidColor, shape)
             .border(AppDimens.Hairline, palette.hairline, shape)
     }
+
+/**
+ * The full-width bar behind a screen's title and categories. It is never see-through: with a
+ * backdrop it frosts what scrolls beneath it, otherwise it is the solid page colour.
+ */
+@Composable
+internal fun Modifier.headerSurface(): Modifier {
+    val palette = LocalAppPalette.current
+    val backdrop = LocalBlurBackdrop.current
+    return if (LocalSurfaceMode.current == SurfaceMode.Blur && backdrop != null) {
+        this.drawBackdrop(
+            backdrop = backdrop,
+            shape = { RectangleShape },
+            effects = { blur(28.dp.toPx(), 28.dp.toPx()) },
+            onDrawSurface = { drawRect(palette.page.copy(alpha = 0.74f)) },
+        )
+    } else {
+        this.background(palette.page)
+    }
+}
 
 /**
  * Records [background] as the backdrop for every [AppSurface] inside [overlay]. Surfaces placed

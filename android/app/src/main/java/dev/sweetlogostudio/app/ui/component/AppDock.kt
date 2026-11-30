@@ -1,14 +1,11 @@
 package dev.sweetlogostudio.app.ui.component
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,13 +27,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sweetlogostudio.app.data.model.MainTab
+import dev.sweetlogostudio.app.ui.component.kit.AppSurface
 import dev.sweetlogostudio.app.ui.component.kit.PillCapsule
 import dev.sweetlogostudio.app.ui.theme.AppDimens
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
@@ -71,12 +71,17 @@ private fun MainTab.icon(): ImageVector = when (this) {
     MainTab.Settings -> Icons.Rounded.Settings
 }
 
-private val BarHeight = 58.dp
-private const val UNSELECTED_ALPHA = 0.45f
+internal val DockHeight = 60.dp
+internal val DockGap = 10.dp
+private const val UNSELECTED_ALPHA = 0.9f
+
+/** Space between the dock and the bottom of the screen. */
+internal fun dockBottomGap(navBottom: Dp): Dp = maxOf(navBottom + 8.dp, 20.dp)
 
 /**
- * Floating capsule dock with all 5 main tabs (Home, Logo, Animation, Sound, Settings)
- * and the floating "+" action button positioned on the right bottom side above the bottom bar.
+ * Apple Music's floating bar: a capsule with the five tabs and, apart from it on the right, a round
+ * button of the same height. There the button adds to the library ("+"). The selected tab turns to
+ * the tint colour on a soft inner pill.
  */
 @Composable
 fun AppDock(
@@ -85,85 +90,73 @@ fun AppDock(
     onSelect: (MainTab) -> Unit,
     onPlus: () -> Unit,
     modifier: Modifier = Modifier,
-    hasMiniPlayer: Boolean = false,
 ) {
     val palette = LocalAppPalette.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomGap = if (navBottom > 0.dp) 26.dp + navBottom else 36.dp
     val tabs = MainTab.entries
 
-    val plusBottomOffset by animateDpAsState(
-        targetValue = bottomGap + BarHeight + 12.dp + (if (hasMiniPlayer) 66.dp else 0.dp),
-        animationSpec = spring(stiffness = 380f, dampingRatio = 0.78f),
-        label = "plusBottomOffset",
-    )
-
-    Box(modifier = modifier.fillMaxWidth()) {
-        // Floating 5-tab capsule bar
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppDimens.DockMargin)
+            .padding(bottom = dockBottomGap(navBottom)),
+        horizontalArrangement = Arrangement.spacedBy(DockGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         PillCapsule(
             labels = tabs.map { it.label },
             selectedIndex = selected.ordinal,
             position = position,
             onSelect = { onSelect(tabs[it]) },
-            height = BarHeight,
+            height = DockHeight,
             unselectedAlpha = UNSELECTED_ALPHA,
             solidColor = palette.card,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AppDimens.PageMargin)
-                .padding(bottom = bottomGap)
-                .align(Alignment.BottomCenter),
-        ) { index ->
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(tabs[index].icon(), contentDescription = null, tint = palette.ink, modifier = Modifier.size(22.dp))
-                Text(
-                    text = tabs[index].label,
-                    color = palette.ink,
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
+            modifier = Modifier.weight(1f),
+            selectedItem = { DockItem(tabs[it], palette.tint) },
+        ) { index -> DockItem(tabs[index], palette.ink) }
 
-        // Floating plus button at right bottom side above the bottom bar with spring press micro-animation
-        val plusInteraction = remember { MutableInteractionSource() }
-        val isPlusPressed by plusInteraction.collectIsPressedAsState()
-        val plusScale by animateFloatAsState(
-            targetValue = if (isPlusPressed) 0.92f else 1f,
-            animationSpec = spring(stiffness = 450f, dampingRatio = 0.65f),
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        val scale by animateFloatAsState(
+            targetValue = if (pressed) 0.9f else 1f,
+            animationSpec = spring(stiffness = 450f, dampingRatio = 0.55f),
             label = "plusScale",
         )
-
-        Box(
+        AppSurface(
+            shape = CircleShape,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = AppDimens.PageMargin, bottom = plusBottomOffset)
-                .size(AppDimens.PlusButton)
+                .size(DockHeight)
                 .graphicsLayer {
-                    scaleX = plusScale
-                    scaleY = plusScale
+                    scaleX = scale
+                    scaleY = scale
                 }
-                .clip(CircleShape)
-                .background(palette.ink)
-                .clickable(
-                    interactionSource = plusInteraction,
-                    indication = null,
-                    onClick = onPlus,
-                ),
-            contentAlignment = Alignment.Center,
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onPlus),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Add,
                 contentDescription = "Add",
-                tint = palette.onInk,
-                modifier = Modifier.size(26.dp),
+                tint = palette.ink,
+                modifier = Modifier.align(Alignment.Center).size(28.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun DockItem(tab: MainTab, color: Color) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(tab.icon(), contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        Text(
+            text = tab.label,
+            color = color,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }

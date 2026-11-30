@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -59,7 +60,7 @@ fun AppUnifiedTopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.page)
+            .headerSurface()
             .padding(top = statusTop),
     ) {
         Box(
@@ -85,5 +86,37 @@ fun AppUnifiedTopBar(
                     .background(palette.hairline),
             )
         }
+    }
+}
+
+/**
+ * The header of a library tab: its categories as chips, with one round action at the top right.
+ * Same height and surface as [AppUnifiedTopBar].
+ */
+@Composable
+fun AppChipsTopBar(
+    chips: @Composable () -> Unit,
+    trailing: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    showHairline: Boolean = false,
+) {
+    val palette = LocalAppPalette.current
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+
+    Column(modifier.fillMaxWidth().headerSurface().padding(top = statusTop)) {
+        Row(
+            Modifier.fillMaxWidth().height(AppHeaderTokens.Height),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) { chips() }
+            Box(Modifier.padding(start = 8.dp, end = AppHeaderTokens.HorizontalPadding)) { trailing() }
+        }
+        // Always laid out, so showing it never moves the list.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(AppDimens.Hairline)
+                .background(if (showHairline) palette.hairline else Color.Transparent),
+        )
     }
 }

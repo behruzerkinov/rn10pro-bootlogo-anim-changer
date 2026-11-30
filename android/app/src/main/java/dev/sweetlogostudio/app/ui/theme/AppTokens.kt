@@ -21,6 +21,8 @@ data class AppPalette(
     val accent: Color,
     val switchOn: Color,
     val destructive: Color,
+    /** The one chrome colour: selected tab, selected category chip, menu checkmark. */
+    val tint: Color,
 )
 
 val LightPalette = AppPalette(
@@ -35,6 +37,7 @@ val LightPalette = AppPalette(
     accent = Color(0xFF007AFF),
     switchOn = Color(0xFF34C759),
     destructive = Color(0xFFFF3B30),
+    tint = Color(0xFFFA2D48),
 )
 
 val DarkPalette = AppPalette(
@@ -49,6 +52,7 @@ val DarkPalette = AppPalette(
     accent = Color(0xFF0A84FF),
     switchOn = Color(0xFF30D158),
     destructive = Color(0xFFFF453A),
+    tint = Color(0xFFFF375F),
 )
 
 /** Layout constants from the design system. */
@@ -62,7 +66,8 @@ object AppDimens {
     val IconButton = 40.dp
     val PrimaryButtonHeight = 52.dp
     val ChipHeight = 32.dp
-    val PlusButton = 56.dp
+    /** Side margin of the floating dock and the mini player above it. */
+    val DockMargin = 12.dp
 }
 
 /** Maps the Miuix colour roles onto the monochrome palette (no tint; accent is for links only). */

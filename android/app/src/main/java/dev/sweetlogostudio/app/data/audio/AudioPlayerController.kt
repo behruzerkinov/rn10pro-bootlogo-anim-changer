@@ -63,6 +63,8 @@ class AudioPlayerController(
             return
         }
 
+        // Looping is the listener's choice, so it survives a change of track.
+        val looping = _playbackState.value.isLooping
         stop()
 
         val file = sound.file
@@ -81,7 +83,7 @@ class AudioPlayerController(
                         .build()
                 )
                 setDataSource(file.absolutePath)
-                isLooping = _playbackState.value.isLooping
+                isLooping = looping
                 prepare()
                 setOnCompletionListener {
                     if (!isLooping) {

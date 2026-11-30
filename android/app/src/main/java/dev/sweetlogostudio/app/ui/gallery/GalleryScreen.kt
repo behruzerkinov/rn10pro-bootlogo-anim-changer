@@ -1,6 +1,16 @@
 package dev.sweetlogostudio.app.ui.gallery
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.rounded.CheckCircleOutline
+import dev.sweetlogostudio.app.ui.component.kit.AppChipsTopBar
+import dev.sweetlogostudio.app.ui.component.kit.FilterChips
+import dev.sweetlogostudio.app.ui.component.kit.FilterOption
+import dev.sweetlogostudio.app.ui.component.menu.MorphMenuButton
+import dev.sweetlogostudio.app.ui.component.menu.MorphMenuItem
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
@@ -44,7 +54,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -87,12 +96,10 @@ import dev.sweetlogostudio.app.data.model.MainUiState
 import dev.sweetlogostudio.app.data.model.PillKind
 import dev.sweetlogostudio.app.ui.component.kit.AppHeaderTokens
 import dev.sweetlogostudio.app.ui.component.kit.AppSurface
-import dev.sweetlogostudio.app.ui.component.kit.AppUnifiedTopBar
 import dev.sweetlogostudio.app.ui.component.kit.BackdropHost
 import dev.sweetlogostudio.app.ui.component.kit.PillTabs
 import dev.sweetlogostudio.app.ui.component.motion.DrawCheck
 import dev.sweetlogostudio.app.ui.component.motion.Skeleton
-import dev.sweetlogostudio.app.ui.screen.library.CircleIconButton
 import dev.sweetlogostudio.app.ui.screen.library.DeleteConfirmSheet
 import dev.sweetlogostudio.app.ui.screen.library.PillTextButton
 import dev.sweetlogostudio.app.ui.screen.library.SelectionCheck
@@ -127,8 +134,8 @@ private val ItemPlacement = spring(
 /**
  * iOS Photos-style library tab: edge-to-edge square thumbnails, grouped by day, under a large title
  * that scrolls away beneath a compact bar. As in Photos the oldest are at the top and the grid opens
- * at the newest end; the order can be flipped. Filter tabs float above the dock, and a pinch changes
- * the number of columns. Tap zooms the picture open in [GalleryViewer]; long-press or "Select"
+ * at the newest end. Categories are chips in the header; sort and select live in its "..." menu.
+ * A pinch changes the number of columns. Tap zooms the picture open in [GalleryViewer]; long-press or "Select"
  * starts multi-select.
  */
 @Composable
@@ -216,14 +223,6 @@ fun GalleryScreen(
 
     fun toggleSelectMode() {
         selection = if (selection.active) selection.exit() else selection.copy(active = true)
-    }
-
-    fun toggleSort() {
-        gallery.sort = if (gallery.sort == GallerySort.OldestFirst) {
-            GallerySort.NewestFirst
-        } else {
-            GallerySort.OldestFirst
-        }
     }
 
     BackdropHost(
@@ -315,34 +314,67 @@ fun GalleryScreen(
             }
         },
         overlay = {
-            AppUnifiedTopBar(
-                leading = {
-                    if (items.isNotEmpty() && !selection.active) {
-                        SortButton(view.sort, ::toggleSort)
-                    }
-                },
-                title = {
+            AppChipsTopBar(
+                chips = {
+                    val inset = PaddingValues(start = AppDimens.PageMargin)
                     if (kind == GalleryKind.Logo) {
-                        FilterDropdownMenu(
-                            currentValue = view.logoFilter,
+                        FilterChips(
                             options = listOf(
                                 FilterOption(LogoFilter.All, "All Logos"),
                                 FilterOption(LogoFilter.BuiltIn, "Built-in"),
                                 FilterOption(LogoFilter.Mine, "Mine"),
                             ),
+                            selected = view.logoFilter,
                             onSelect = { gallery.logoFilter = it },
+                            contentPadding = inset,
                         )
                     } else {
-                        FilterDropdownMenu(
-                            currentValue = animFilter,
+                        FilterChips(
                             options = offeredAnimFilters.map { FilterOption(it, it.label) },
+                            selected = animFilter,
                             onSelect = { gallery.animFilter = it },
+                            contentPadding = inset,
                         )
                     }
                 },
                 trailing = {
-                    if (items.isNotEmpty() || selection.active) {
-                        PillTextButton(if (selection.active) "Cancel" else "Select", onClick = ::toggleSelectMode)
+                    AnimatedContent(
+                        targetState = selection.active,
+                        transitionSpec = {
+                            (fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.7f)) togetherWith
+                                (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.7f))
+                        },
+                        contentAlignment = Alignment.CenterEnd,
+                        label = "headerAction",
+                    ) { selecting ->
+                        if (selecting) {
+                            PillTextButton("Cancel", onClick = ::toggleSelectMode)
+                        } else {
+                            MorphMenuButton(
+                                items = {
+                                    buildList {
+                                        GallerySort.entries.forEach { order ->
+                                            add(
+                                                MorphMenuItem(order.label, checked = gallery.sort == order) {
+                                                    gallery.sort = order
+                                                },
+                                            )
+                                        }
+                                        if (items.isNotEmpty()) {
+                                            add(
+                                                MorphMenuItem(
+                                                    "Select",
+                                                    Icons.Rounded.CheckCircleOutline,
+                                                    startsSection = true,
+                                                    onClick = ::toggleSelectMode,
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
+                                contentDescription = "Sort and select",
+                            )
+                        }
                     }
                 },
                 showHairline = headerScrolled,
@@ -440,21 +472,6 @@ private fun SectionHeader(title: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .padding(start = AppDimens.PageMargin, end = AppDimens.PageMargin, top = 18.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun SortButton(sort: GallerySort, onClick: () -> Unit) {
-    val rotation by animateFloatAsState(
-        targetValue = if (sort == GallerySort.NewestFirst) 180f else 0f,
-        animationSpec = spring(stiffness = 380f, dampingRatio = 0.75f),
-        label = "sortRotation",
-    )
-    CircleIconButton(
-        icon = Icons.Rounded.SwapVert,
-        contentDescription = "Sort order: ${sort.label}. Tap to reverse.",
-        onClick = onClick,
-        iconModifier = Modifier.graphicsLayer { rotationZ = rotation },
     )
 }
 

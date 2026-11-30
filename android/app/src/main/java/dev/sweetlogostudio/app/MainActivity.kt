@@ -1,6 +1,15 @@
 package dev.sweetlogostudio.app
 
 import android.app.Activity
+import dev.sweetlogostudio.app.ui.component.DockHeight
+import dev.sweetlogostudio.app.ui.component.dockBottomGap
+import dev.sweetlogostudio.app.ui.component.kit.BackdropHost
+import dev.sweetlogostudio.app.ui.component.menu.LocalMorphMenu
+import dev.sweetlogostudio.app.ui.component.menu.MorphMenuHost
+import dev.sweetlogostudio.app.ui.component.menu.MorphMenuState
+import dev.sweetlogostudio.app.ui.sound.MiniPlayerGap
+import dev.sweetlogostudio.app.ui.sound.MiniPlayerHeight
+import dev.sweetlogostudio.app.ui.sound.NowPlayingScreen
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -96,7 +105,6 @@ import dev.sweetlogostudio.app.ui.screen.library.CompareScreen
 import dev.sweetlogostudio.app.ui.screen.StudioScreen
 import dev.sweetlogostudio.app.ui.editor.PhotoEditorScreen
 import dev.sweetlogostudio.app.ui.sound.MiniPlayer
-import dev.sweetlogostudio.app.ui.sound.NowPlayingSheet
 import dev.sweetlogostudio.app.ui.sound.SoundScreen
 import dev.sweetlogostudio.app.ui.nav.NavState
 import dev.sweetlogostudio.app.ui.nav.NavStateSaver
@@ -235,7 +243,15 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
         }
 
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val dockBottomClearance = 104.dp + navBottom
+        val miniPlayerRoom = if (playbackState.currentSound != null) MiniPlayerHeight + MiniPlayerGap else 0.dp
+        val dockBottomClearance = dockBottomGap(navBottom) + DockHeight + 12.dp + miniPlayerRoom
+        LaunchedEffect(playbackState.currentSound == null) {
+            if (playbackState.currentSound == null) nowPlayingVisible = false
+        }
+        val morphMenu = remember { MorphMenuState() }
+        // Records everything under the open menu, so its glass has something real to blur.
+        val menuBackdrop = rememberLayerBackdrop()
+        LaunchedEffect(nav) { morphMenu.close() }
         val dockContentPadding = PaddingValues(
             start = 16.dp,
             top = 12.dp,
@@ -255,6 +271,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
             LocalSurfaceMode provides surfaceMode,
             LocalRootSheets provides rootSheets,
             LocalPopupBlur provides popupStack,
+            LocalMorphMenu provides morphMenu,
         ) {
             // The Miuix Scaffold hosts every popup (bottom sheets) above all app content.
             Scaffold(containerColor = palette.page, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { _ ->
@@ -267,6 +284,12 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                     .fillMaxSize()
                     .background(palette.page)
             ) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (blurPopups && morphMenu.isShowing) Modifier.layerBackdrop(menuBackdrop) else Modifier)
+                        .background(palette.page),
+                ) {
                 StackHost(
                     nav = nav,
                     onPop = { nav = nav.pop() },
@@ -291,38 +314,24 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                             else -> plusSheetVisible = true
                                         }
                                     },
-                                    hasMiniPlayer = hasMiniPlayer,
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                 )
-                                // Apple Music-style floating mini-player pill above bottom dock
+                                // Apple Music's mini player, floating above the dock
                                 if (hasMiniPlayer && nav.stack.isEmpty()) {
-                                    val bottomGap = if (navBottom > 0.dp) 26.dp + navBottom else 36.dp
                                     MiniPlayer(
                                         playbackState = playbackState,
                                         onTogglePlay = {
                                             playbackState.currentSound?.let { viewModel.togglePlaySound(it) }
                                         },
+                                        onNext = { viewModel.skipSound(1) },
                                         onOpenNowPlaying = { nowPlayingVisible = true },
                                         onClose = { viewModel.stopSound() },
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
-                                            .padding(horizontal = AppDimens.PageMargin)
-                                            .padding(bottom = bottomGap + 58.dp + 10.dp),
+                                            .padding(horizontal = AppDimens.DockMargin)
+                                            .padding(bottom = dockBottomGap(navBottom) + DockHeight + MiniPlayerGap),
                                     )
                                 }
-                                // Full iOS Now Playing sheet
-                                NowPlayingSheet(
-                                    visible = nowPlayingVisible,
-                                    playbackState = playbackState,
-                                    onTogglePlay = {
-                                        playbackState.currentSound?.let { viewModel.togglePlaySound(it) }
-                                    },
-                                    onSeek = viewModel::seekSound,
-                                    onJump = viewModel::jumpSound,
-                                    onToggleLoop = viewModel::toggleLoopSound,
-                                    onSetAsBootSound = viewModel::applyBootSound,
-                                    onDismiss = { nowPlayingVisible = false },
-                                )
                                 // Covers tabs and dock; pushed pages (Compare) slide over it.
                                 GalleryViewer(
                                     gallery = gallery,
@@ -430,6 +439,21 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                         }
                                     }
                                 }
+                                // Full-screen Now Playing: covers the dock and the viewer.
+                                NowPlayingScreen(
+                                    visible = nowPlayingVisible,
+                                    playbackState = playbackState,
+                                    activeSoundId = activeSoundId,
+                                    onTogglePlay = {
+                                        playbackState.currentSound?.let { viewModel.togglePlaySound(it) }
+                                    },
+                                    onSeek = viewModel::seekSound,
+                                    onSkip = viewModel::skipSound,
+                                    onToggleLoop = viewModel::toggleLoopSound,
+                                    onSetAsBootSound = viewModel::applyBootSound,
+                                    onDelete = viewModel::deleteSound,
+                                    onDismiss = { nowPlayingVisible = false },
+                                )
                                 // Screen-requested sheets; last, so they cover the dock.
                                 rootSheets.Host()
                             }
@@ -460,21 +484,28 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                             ) { pageTab ->
                                 Box(modifier = Modifier.fillMaxSize()) {
                                     when (pageTab) {
-                                        MainTab.Home -> {
-                                            HomeScreen(
-                                                active = nav.tab == pageTab,
-                                                state = uiState,
-                                                viewModel = viewModel,
-                                                contentPadding = topBarContentPadding,
-                                                onOpenLogo = { nav = nav.selectTab(MainTab.Logo) },
-                                                onOpenAnim = { nav = nav.selectTab(MainTab.Animation) },
-                                            )
-                                            StudioTopBar(
-                                                title = pageTab.label,
-                                                deviceInfo = uiState.deviceInfo,
-                                                modifier = Modifier.align(Alignment.TopCenter),
-                                            )
-                                        }
+                                        MainTab.Home -> BackdropHost(
+                                            modifier = Modifier.fillMaxSize(),
+                                            background = {
+                                                Box(Modifier.fillMaxSize().background(palette.page)) {
+                                                    HomeScreen(
+                                                        active = nav.tab == pageTab,
+                                                        state = uiState,
+                                                        viewModel = viewModel,
+                                                        contentPadding = topBarContentPadding,
+                                                        onOpenLogo = { nav = nav.selectTab(MainTab.Logo) },
+                                                        onOpenAnim = { nav = nav.selectTab(MainTab.Animation) },
+                                                    )
+                                                }
+                                            },
+                                            overlay = {
+                                                StudioTopBar(
+                                                    title = pageTab.label,
+                                                    deviceInfo = uiState.deviceInfo,
+                                                    modifier = Modifier.align(Alignment.TopCenter),
+                                                )
+                                            },
+                                        )
 
                                         MainTab.Logo, MainTab.Animation -> GalleryScreen(
                                             kind = if (pageTab == MainTab.Logo) GalleryKind.Logo else GalleryKind.Anim,
@@ -493,7 +524,8 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                             contentPadding = topBarContentPadding,
                                             onTogglePlay = viewModel::togglePlaySound,
                                             onSelectSoundForNowPlaying = { sound ->
-                                                viewModel.togglePlaySound(sound)
+                                                // Opening the page must not pause what is already playing.
+                                                if (playbackState.currentSound?.id != sound.id) viewModel.togglePlaySound(sound)
                                                 nowPlayingVisible = true
                                             },
                                             onSetAsBootSound = viewModel::applyBootSound,
@@ -563,6 +595,9 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                         }
                     }
                 )
+                }
+
+                MorphMenuHost(morphMenu, menuBackdrop.takeIf { blurPopups })
 
                 // Floating activity status pill
                 ActivityStatusPill(

@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import java.io.File
 
 /**
- * Filter options for the Sound library top bar dropdown.
+ * Filter options for the Sound library header chips.
  */
 enum class SoundFilter(val label: String) {
     All("All Sounds"),

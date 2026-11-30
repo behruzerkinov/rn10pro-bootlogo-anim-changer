@@ -1,5 +1,6 @@
 package dev.sweetlogostudio.app.ui.component
 
+import dev.sweetlogostudio.app.ui.component.kit.headerSurface
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -101,7 +102,7 @@ fun StudioTopBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(palette.page)
+            .headerSurface()
             .padding(top = statusTop),
     ) {
         Box(

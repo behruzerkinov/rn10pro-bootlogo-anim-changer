@@ -1,6 +1,6 @@
 package dev.sweetlogostudio.app.ui.sound
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,21 +9,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,19 +28,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -52,230 +55,182 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sweetlogostudio.app.data.audio.PlaybackState
 import dev.sweetlogostudio.app.ui.component.kit.AppSurface
-import dev.sweetlogostudio.app.ui.theme.AppDimens
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 
+internal val MiniPlayerHeight = 54.dp
+internal val MiniPlayerGap = 8.dp
+
 /**
- * Apple Music-inspired floating Mini-Player pill.
- * Floats comfortably above the bottom dock with subtle backdrop blur, animated equalizer bars,
- * track details, inline playback toggle, and fine progress hairline.
+ * Apple Music's mini player: a capsule above the dock with the artwork, two lines, play/pause and
+ * forward. A tap opens Now Playing; swiping it down stops the sound and puts it away.
  */
 @Composable
 fun MiniPlayer(
     playbackState: PlaybackState,
     onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
     onOpenNowPlaying: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sound = playbackState.currentSound ?: return
     val palette = LocalAppPalette.current
-    val shape = RoundedCornerShape(18.dp)
 
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.98f else 1f,
+        targetValue = if (pressed) 0.975f else 1f,
         animationSpec = spring(stiffness = 500f, dampingRatio = 0.72f),
         label = "miniPlayerScale",
     )
+    val drag = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val close by rememberUpdatedState(onClose)
 
     AppSurface(
-        shape = shape,
+        shape = CircleShape,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(MiniPlayerHeight)
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
+                translationY = drag.value
+                alpha = 1f - (drag.value / size.height).coerceIn(0f, 1f) * 0.6f
             }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onOpenNowPlaying,
-            ),
-    ) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // Album artwork / Equalizer indicator capsule
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(palette.ink),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (playbackState.isPlaying) {
-                        AnimatedEqualizerBars(
-                            color = palette.onInk,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            tint = palette.onInk,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-
-                // Track title & author / format info
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        text = sound.title,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${sound.author} • ${sound.format.label}",
-                        fontSize = 11.sp,
-                        color = palette.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                // Play / Pause button
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(palette.ink.copy(alpha = 0.08f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onTogglePlay,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
-                        tint = palette.textPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                // Close / dismiss button
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onClose,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close",
-                        tint = palette.textSecondary,
-                        modifier = Modifier.size(17.dp),
-                    )
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (drag.value > size.height * 0.4f) {
+                            close()
+                        } else {
+                            scope.launch { drag.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                        }
+                    },
+                    onDragCancel = { scope.launch { drag.animateTo(0f) } },
+                ) { change, amount ->
+                    change.consume()
+                    scope.launch { drag.snapTo((drag.value + amount).coerceAtLeast(0f)) }
                 }
             }
-
-            // Continuous fine playback progress line along bottom edge
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp)
-                    .background(palette.hairline),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(playbackState.progress.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .background(palette.accent),
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Close player") {
+                        close()
+                        true
+                    },
                 )
             }
+            .clickable(interactionSource = interaction, indication = null, onClick = onOpenNowPlaying),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(start = 18.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(palette.elevated),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (playbackState.isPlaying) {
+                    AnimatedEqualizerBars(color = palette.tint, modifier = Modifier.size(18.dp))
+                } else {
+                    Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(19.dp))
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${sound.author} · ${sound.format.label}",
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = sound.title,
+                    fontSize = 14.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            MiniButton(
+                icon = if (playbackState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                label = if (playbackState.isPlaying) "Pause" else "Play",
+                iconSize = 28.dp,
+                onClick = onTogglePlay,
+            )
+            MiniButton(Icons.Rounded.FastForward, "Next sound", 28.dp, onNext)
         }
     }
 }
 
-/**
- * 3-bar animated audio equalizer bars oscillating during playback.
- */
+@Composable
+private fun MiniButton(icon: ImageVector, label: String, iconSize: Dp, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.8f else 1f,
+        spring(dampingRatio = 0.55f, stiffness = 600f),
+        label = "miniButton",
+    )
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = LocalAppPalette.current.textPrimary,
+            modifier = Modifier.size(iconSize).graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        )
+    }
+}
+
+/** Three equaliser bars oscillating while a sound plays. */
 @Composable
 fun AnimatedEqualizerBars(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
     val transition = rememberInfiniteTransition(label = "equalizer")
-
-    val bar1 by transition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(420, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "eq1",
-    )
-    val bar2 by transition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 0.2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(340, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "eq2",
-    )
-    val bar3 by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.98f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(480, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "eq3",
-    )
-
+    val heights = listOf(
+        Triple(0.25f, 0.95f, 420),
+        Triple(0.85f, 0.2f, 340),
+        Triple(0.35f, 0.98f, 480),
+    ).map { (from, to, millis) ->
+        transition.animateFloat(
+            initialValue = from,
+            targetValue = to,
+            animationSpec = infiniteRepeatable(tween(millis, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "eq$millis",
+        )
+    }
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.5.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.Bottom,
     ) {
-        val barWidth = 3.dp
-        Box(
-            Modifier
-                .width(barWidth)
-                .fillMaxHeight(bar1)
-                .clip(RoundedCornerShape(1.dp))
-                .background(color)
-        )
-        Box(
-            Modifier
-                .width(barWidth)
-                .fillMaxHeight(bar2)
-                .clip(RoundedCornerShape(1.dp))
-                .background(color)
-        )
-        Box(
-            Modifier
-                .width(barWidth)
-                .fillMaxHeight(bar3)
-                .clip(RoundedCornerShape(1.dp))
-                .background(color)
-        )
+        heights.forEach { height ->
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .fillMaxHeight(height.value)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(color),
+            )
+        }
     }
 }

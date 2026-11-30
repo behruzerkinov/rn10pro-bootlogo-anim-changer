@@ -1,5 +1,7 @@
 package dev.sweetlogostudio.app.ui.viewmodel
 
+import dev.sweetlogostudio.app.data.audio.neighbourSound
+import dev.sweetlogostudio.app.data.audio.previousRestarts
 import dev.sweetlogostudio.app.core.anim.clampAnimDuration
 import dev.sweetlogostudio.app.core.anim.defaultAnimSec
 
@@ -85,6 +87,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun jumpSound(seconds: Int) = audioPlayer.jump(seconds)
     fun toggleLoopSound() = audioPlayer.toggleLoop()
     fun stopSound() = audioPlayer.stop()
+
+    /** Next (+1) or previous (-1) track of the library; "previous" first rewinds a track under way. */
+    fun skipSound(step: Int) {
+        val playback = playbackState.value
+        val current = playback.currentSound ?: return
+        if (step < 0 && previousRestarts(playback.currentPositionMs)) {
+            audioPlayer.seekTo(0f)
+            return
+        }
+        val target = neighbourSound(sounds.value, current.id, step)
+        if (target != null) audioPlayer.play(target) else audioPlayer.seekTo(0f)
+    }
 
     fun importSound(uri: Uri) {
         viewModelScope.launch {
