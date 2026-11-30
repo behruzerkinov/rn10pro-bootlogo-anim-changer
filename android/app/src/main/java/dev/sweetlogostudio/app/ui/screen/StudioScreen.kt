@@ -43,27 +43,6 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Subtitles
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -96,11 +75,34 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.sweetlogostudio.app.data.model.AnimEndMode
 import dev.sweetlogostudio.app.data.model.ConversionProgress
 import dev.sweetlogostudio.app.data.model.FitMode
-import dev.sweetlogostudio.app.ui.component.GlassIconButton
+import dev.sweetlogostudio.app.ui.component.CanvasIconButton
 import dev.sweetlogostudio.app.ui.component.PhoneFramePreview
-import dev.sweetlogostudio.app.ui.component.SlidingSegmentedBar
+import dev.sweetlogostudio.app.ui.component.SegmentedBar
 import dev.sweetlogostudio.app.ui.viewmodel.MainViewModel
 import java.util.Locale
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
+import dev.sweetlogostudio.app.ui.component.kit.AppSheet
+import dev.sweetlogostudio.app.ui.component.kit.AppSwitch
+import dev.sweetlogostudio.app.ui.screen.library.PrimaryPillButton
+import dev.sweetlogostudio.app.ui.screen.library.SecondaryPillButton
+import dev.sweetlogostudio.app.ui.theme.AppDimens
+import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Slider
+import top.yukonga.miuix.kmp.basic.SliderDefaults
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import kotlin.math.roundToInt
 
 private val BackgroundSwatches = listOf(
@@ -167,83 +169,40 @@ fun StudioScreen(
         else -> "Save to library"
     }
 
+    val palette = LocalAppPalette.current
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = palette.page,
+        // Popups belong to the app-root Scaffold.
+        popupHost = {},
         topBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 1.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back"
-                            )
-                        }
-                        Text(
-                            text = "Studio",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+            SmallTopAppBar(
+                title = "Studio",
+                color = palette.page,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
-
-                    TextButton(onClick = { viewModel.resetStudioTransform() }) {
-                        Icon(
-                            imageVector = Icons.Rounded.RestartAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text("Reset framing")
+                },
+                actions = {
+                    IconButton(onClick = { viewModel.resetStudioTransform() }) {
+                        Icon(Icons.Rounded.RestartAlt, contentDescription = "Reset framing")
                     }
-                }
-            }
+                },
+            )
         },
         bottomBar = {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 4.dp,
-                shadowElevation = 8.dp
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.page)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp)
-                ) {
-                    Button(
-                        onClick = { viewModel.saveAndConvertStudio() },
-                        enabled = studio.sourceUri != null || studio.previewFrame != null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = ctaLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                PrimaryPillButton(
+                    text = ctaLabel,
+                    onClick = { viewModel.saveAndConvertStudio() },
+                    enabled = studio.sourceUri != null || studio.previewFrame != null,
+                )
             }
         }
     ) { innerPadding ->
@@ -256,11 +215,10 @@ fun StudioScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Source picker + quick chips from /sdcard/SweetLogoStudio/import
-            ElevatedCard(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 24.dp,
+                insideMargin = PaddingValues(0.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -272,49 +230,30 @@ fun StudioScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        FilledTonalButton(
+                        IconTextButton(
+                            text = "Gallery",
+                            icon = Icons.Rounded.PhotoLibrary,
                             onClick = {
                                 mediaPicker.launch(
-                                    PickVisualMediaRequest(
-                                        ActivityResultContracts.PickVisualMedia.ImageAndVideo
-                                    )
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                                 )
                             },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PhotoLibrary,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Gallery", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                documentPicker.launch(arrayOf("image/*", "video/*"))
-                            },
+                        )
+                        IconTextButton(
+                            text = "Files",
+                            icon = Icons.Rounded.FolderOpen,
+                            onClick = { documentPicker.launch(arrayOf("image/*", "video/*")) },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Files", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        )
                     }
 
                     if (studio.sourceName.isNotBlank()) {
                         Text(
                             text = "Source: ${studio.sourceName}" +
                                 if (studio.width > 0 && studio.height > 0) " (${studio.width}×${studio.height})" else "",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 13.sp,
+                            color = LocalAppPalette.current.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -324,35 +263,22 @@ fun StudioScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 text = "Quick pick from /sdcard/SweetLogoStudio/import",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 12.sp,
+                                color = LocalAppPalette.current.textSecondary
                             )
                             LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 items(quickImportMedia, key = { it.path }) { file ->
-                                    AssistChip(
-                                        onClick = {
-                                            viewModel.openStudioFromImportFile(file)
+                                    IconTextButton(
+                                        text = file.name,
+                                        icon = if (file.type == "video" || file.type == "gif") {
+                                            Icons.Rounded.Movie
+                                        } else {
+                                            Icons.Rounded.PhotoLibrary
                                         },
-                                        label = {
-                                            Text(
-                                                text = file.name,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = if (file.type == "video" || file.type == "gif") {
-                                                    Icons.Rounded.Movie
-                                                } else {
-                                                    Icons.Rounded.PhotoLibrary
-                                                },
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
+                                        onClick = { viewModel.openStudioFromImportFile(file) },
+                                        modifier = Modifier.widthIn(max = 220.dp),
                                     )
                                 }
                             }
@@ -383,13 +309,13 @@ fun StudioScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     horizontalAlignment = Alignment.End
                 ) {
-                    GlassIconButton(
+                    CanvasIconButton(
                         onClick = { viewModel.setStudioShowGuides(!studio.showGuides) },
                         icon = Icons.Rounded.GridOn,
                         contentDescription = "Toggle guides",
                         active = studio.showGuides
                     )
-                    GlassIconButton(
+                    CanvasIconButton(
                         onClick = { viewModel.setStudioShowFooter(!studio.showFooter) },
                         icon = Icons.Rounded.Subtitles,
                         contentDescription = "Toggle Powered by android footer",
@@ -400,11 +326,10 @@ fun StudioScreen(
 
             // Video / GIF frame scrubber
             AnimatedVisibility(visible = studio.isAnimated || studio.durationMs > 0L) {
-                ElevatedCard(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 22.dp,
+                    insideMargin = PaddingValues(0.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -419,14 +344,14 @@ fun StudioScreen(
                         ) {
                             Text(
                                 text = "Frame scrubber",
-                                style = MaterialTheme.typography.titleSmall,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = "${formatDurationMs(studio.frameTimeMs)} / ${formatDurationMs(studio.durationMs)}",
-                                style = MaterialTheme.typography.labelMedium,
+                                fontSize = 13.sp,
                                 fontFamily = LocalMonoFontFamily.current,
-                                color = MaterialTheme.colorScheme.primary
+                                color = LocalAppPalette.current.ink
                             )
                         }
 
@@ -436,50 +361,36 @@ fun StudioScreen(
                                 studio.durationMs.coerceAtLeast(1L).toFloat()
                             ),
                             onValueChange = { viewModel.seekStudioFrame(it.toLong()) },
-                            valueRange = 0f..studio.durationMs.coerceAtLeast(1L).toFloat()
+                            valueRange = 0f..studio.durationMs.coerceAtLeast(1L).toFloat(),
+                            hapticEffect = SliderDefaults.SliderHapticEffect.None
                         )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            OutlinedButton(
+                            IconTextButton(
+                                text = "-1 frame",
+                                icon = Icons.Rounded.SkipPrevious,
                                 onClick = { viewModel.stepStudioFrame(-frameStepMs) },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.SkipPrevious,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text("-1 frame")
-                            }
-                            OutlinedButton(
+                            )
+                            IconTextButton(
+                                text = "+1 frame",
+                                icon = Icons.Rounded.SkipNext,
                                 onClick = { viewModel.stepStudioFrame(frameStepMs) },
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Text("+1 frame")
-                                Spacer(Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.SkipNext,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            )
                         }
                     }
                 }
             }
 
             // Framing & Canvas Controls
-            ElevatedCard(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 24.dp,
+                insideMargin = PaddingValues(0.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -489,11 +400,11 @@ fun StudioScreen(
                 ) {
                     Text(
                         text = "Framing & Canvas",
-                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    SlidingSegmentedBar(
+                    SegmentedBar(
                         options = FitMode.entries.map { it.label },
                         selectedIndex = FitMode.entries.indexOf(studio.fit).coerceAtLeast(0),
                         onSelect = { idx ->
@@ -528,8 +439,8 @@ fun StudioScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Background color",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontSize = 15.sp,
+                            color = LocalAppPalette.current.textSecondary
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -546,9 +457,9 @@ fun StudioScreen(
                                         .border(
                                             width = if (selected) 3.dp else 1.dp,
                                             color = if (selected) {
-                                                MaterialTheme.colorScheme.primary
+                                                LocalAppPalette.current.ink
                                             } else {
-                                                MaterialTheme.colorScheme.outlineVariant
+                                                LocalAppPalette.current.hairline
                                             },
                                             shape = CircleShape
                                         )
@@ -574,10 +485,10 @@ fun StudioScreen(
                         }
                     }
 
-                    OutlinedTextField(
+                    TextField(
                         value = studio.logoName,
-                        onValueChange = { name -> viewModel.setStudioLogoName(name) },
-                        label = { Text("Logo name") },
+                        onValueChange = { name: String -> viewModel.setStudioLogoName(name) },
+                        label = "Logo name",
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -586,11 +497,10 @@ fun StudioScreen(
 
             // Boot Animation options card (shown for video/GIF)
             AnimatedVisibility(visible = studio.isAnimated) {
-                ElevatedCard(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 24.dp,
+                    insideMargin = PaddingValues(0.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -606,16 +516,16 @@ fun StudioScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Create boot animation",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = "Generates store-mode bootanimation.zip starting from this frame",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 13.sp,
+                                    color = LocalAppPalette.current.textSecondary
                                 )
                             }
-                            Switch(
+                            AppSwitch(
                                 checked = studio.makeBootAnim,
                                 onCheckedChange = { viewModel.setStudioMakeBootAnim(it) }
                             )
@@ -635,7 +545,7 @@ fun StudioScreen(
                                 )
 
                                 val fpsOptions = listOf(24, 30, 60, 120)
-                                SlidingSegmentedBar(
+                                SegmentedBar(
                                     options = fpsOptions.map { "$it fps" },
                                     selectedIndex = fpsOptions.indexOf(studio.animFps).coerceAtLeast(1),
                                     onSelect = { idx ->
@@ -643,7 +553,7 @@ fun StudioScreen(
                                     }
                                 )
 
-                                SlidingSegmentedBar(
+                                SegmentedBar(
                                     options = AnimEndMode.entries.map { it.label },
                                     selectedIndex = AnimEndMode.entries.indexOf(studio.animEndMode)
                                         .coerceAtLeast(0),
@@ -659,9 +569,9 @@ fun StudioScreen(
                                 ) {
                                     Text(
                                         text = "Set as boot animation",
-                                        style = MaterialTheme.typography.bodyMedium
+                                        fontSize = 15.sp
                                     )
-                                    Switch(
+                                    AppSwitch(
                                         checked = studio.setAsBootAnim,
                                         onCheckedChange = { viewModel.setStudioSetAsBootAnim(it) }
                                     )
@@ -674,9 +584,9 @@ fun StudioScreen(
                                 ) {
                                     Text(
                                         text = "Apply frame as Mi logo",
-                                        style = MaterialTheme.typography.bodyMedium
+                                        fontSize = 15.sp
                                     )
-                                    Switch(
+                                    AppSwitch(
                                         checked = studio.applyAsMiLogo,
                                         onCheckedChange = { viewModel.setStudioApplyAsMiLogo(it) }
                                     )
@@ -691,8 +601,12 @@ fun StudioScreen(
         }
     }
 
-    uiState.conversionProgress?.let { progress ->
+    // Keeps the last progress while the sheet animates out.
+    var lastProgress by remember { mutableStateOf<ConversionProgress?>(null) }
+    uiState.conversionProgress?.let { lastProgress = it }
+    lastProgress?.let { progress ->
         ConversionProgressSheet(
+            visible = uiState.conversionProgress != null,
             progress = progress,
             fallbackBitmap = compositedPreview,
             onCancel = { viewModel.cancelConversion() },
@@ -723,28 +637,29 @@ private fun LabeledSlider(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                fontSize = 15.sp,
+                color = LocalAppPalette.current.textSecondary
             )
             Text(
                 text = valueText,
-                style = MaterialTheme.typography.labelMedium,
+                fontSize = 13.sp,
                 fontFamily = LocalMonoFontFamily.current,
-                color = MaterialTheme.colorScheme.primary
+                color = LocalAppPalette.current.ink
             )
         }
         Slider(
             value = value.coerceIn(valueRange.start, valueRange.endInclusive),
             onValueChange = onValueChange,
             valueRange = valueRange,
-            steps = steps
+            steps = steps,
+            hapticEffect = SliderDefaults.SliderHapticEffect.None
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConversionProgressSheet(
+    visible: Boolean,
     progress: ConversionProgress,
     fallbackBitmap: Bitmap?,
     onCancel: () -> Unit,
@@ -752,25 +667,21 @@ private fun ConversionProgressSheet(
     onInspect: (String) -> Unit,
     onReboot: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = {
-            if (!progress.running) onDismiss()
-        },
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+    AppSheet(
+        visible = visible,
+        onDismiss = { if (!progress.running) onDismiss() },
+        allowDismiss = !progress.running,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = AppDimens.PageMargin)
+                .padding(bottom = 4.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
                 text = if (progress.running) "Encoding…" else if (progress.isSuccess) "Complete" else "Finished",
-                style = MaterialTheme.typography.titleLarge,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
 
@@ -794,12 +705,12 @@ private fun ConversionProgressSheet(
                     if (progress.statusText.isNotBlank()) {
                         Text(
                             text = progress.statusText,
-                            style = MaterialTheme.typography.bodyMedium,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
                     LinearProgressIndicator(
-                        progress = { progress.progress.coerceIn(0f, 1f) },
+                        progress = progress.progress.coerceIn(0f, 1f),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -811,72 +722,53 @@ private fun ConversionProgressSheet(
             }
 
             progress.resultMessage?.let { msg ->
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (progress.isSuccess) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.errorContainer
-                    }
-                ) {
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (progress.isSuccess) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onErrorContainer
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp)
-                    )
-                }
+                val palette = LocalAppPalette.current
+                Text(
+                    text = msg,
+                    fontSize = 15.sp,
+                    color = if (progress.isSuccess) palette.textPrimary else palette.destructive,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.elevated)
+                        .padding(14.dp)
+                )
             }
 
             if (progress.running) {
-                OutlinedButton(
-                    onClick = onCancel,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text("Cancel")
-                }
+                SecondaryPillButton(text = "Cancel", onClick = onCancel)
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text("Done")
-                    }
+                    SecondaryPillButton(text = "Done", onClick = onDismiss, modifier = Modifier.weight(1f))
 
                     progress.createdLogoId?.let { logoId ->
-                        FilledTonalButton(
-                            onClick = { onInspect(logoId) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text("Inspect")
-                        }
+                        SecondaryPillButton(text = "Inspect", onClick = { onInspect(logoId) }, modifier = Modifier.weight(1f))
                     }
 
                     if (progress.isSuccess || progress.rebootRecommended) {
-                        Button(
-                            onClick = onReboot,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text("Reboot")
-                        }
+                        PrimaryPillButton(text = "Reboot", onClick = onReboot, modifier = Modifier.weight(1f))
                     }
                 }
             }
         }
+    }
+}
+
+/** Grey Miuix button with a leading icon. */
+@Composable
+private fun IconTextButton(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalAppPalette.current
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        colors = ButtonDefaults.buttonColors(color = palette.elevated, contentColor = palette.textPrimary),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -961,33 +853,33 @@ private fun StepChecklistRow(step: StepItem) {
             StepStatus.Pending -> Icon(
                 imageVector = Icons.Rounded.RadioButtonUnchecked,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = LocalAppPalette.current.textSecondary,
                 modifier = Modifier.size(16.dp)
             )
-            StepStatus.Running -> CircularProgressIndicator(
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(16.dp)
+            StepStatus.Running -> InfiniteProgressIndicator(
+                color = LocalAppPalette.current.ink,
+                size = 16.dp
             )
             StepStatus.Done -> Icon(
                 imageVector = Icons.Rounded.CheckCircle,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = LocalAppPalette.current.ink,
                 modifier = Modifier.size(16.dp)
             )
             StepStatus.Error -> Icon(
                 imageVector = Icons.Rounded.ErrorOutline,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
+                tint = LocalAppPalette.current.destructive,
                 modifier = Modifier.size(16.dp)
             )
         }
         Text(
             text = step.label + if (step.note.isNotBlank()) " — ${step.note}" else "",
-            style = MaterialTheme.typography.bodySmall,
+            fontSize = 13.sp,
             color = if (step.status == StepStatus.Error) {
-                MaterialTheme.colorScheme.error
+                LocalAppPalette.current.destructive
             } else {
-                MaterialTheme.colorScheme.onSurface
+                LocalAppPalette.current.textPrimary
             },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

@@ -1,10 +1,8 @@
 package dev.sweetlogostudio.app.ui.nav
 
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,9 +10,8 @@ import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellati
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -33,27 +30,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.sweetlogostudio.app.ui.motion.DecelerateEasing
-import dev.sweetlogostudio.app.ui.motion.PLUS_COLLAPSE_MS
-import dev.sweetlogostudio.app.ui.motion.PLUS_EXPAND_MS
-import dev.sweetlogostudio.app.ui.motion.plusCircleAlpha
-import dev.sweetlogostudio.app.ui.motion.plusPageAlpha
-import dev.sweetlogostudio.app.ui.motion.plusPageScale
 import dev.sweetlogostudio.app.ui.motion.swipeBackShouldComplete
 import dev.sweetlogostudio.app.ui.motion.swipeBackUnderlayOffsetFraction
-import dev.sweetlogostudio.app.ui.motion.tabExitOffsetFraction
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -61,16 +48,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-
-/** How a stack page enters and leaves. */
-enum class StackTransition { Slide, PlusMorph }
-
-/** Library pages pushed from the "+" (bottom of the stack) morph; everything else slides. */
-fun transitionFor(stack: List<Route>, index: Int): StackTransition {
-    val route = stack.getOrNull(index) ?: return StackTransition.Slide
-    val isLibrary = route == Route.LogoLibrary || route == Route.AnimLibrary
-    return if (index == 0 && isLibrary) StackTransition.PlusMorph else StackTransition.Slide
-}
 
 /** Relationship between the rendered stack and a new target stack. */
 enum class StackChange { Same, Push, Pop, Replace }
@@ -86,23 +63,33 @@ fun classifyStackChange(shown: List<Route>, target: List<Route>): StackChange = 
 fun stackInputBlocked(animating: Boolean, shown: List<Route>, navStack: List<Route>): Boolean =
     animating || shown != navStack
 
-/** Share of a back gesture that turns into morph collapse; the rest is completed on release. */
-const val MORPH_GESTURE_K = 0.8f
-
-/**
- * Dismiss progress (0 = page fully shown, 1 = page gone) for a back gesture that started at
- * [start] and has travelled [fraction] (0..1). Morph pages map it with [MORPH_GESTURE_K], i.e.
- * morph t = 1 − progress·k when the gesture starts on a settled page.
- */
-fun gestureDismissProgress(start: Float, fraction: Float, transition: StackTransition): Float {
-    val k = if (transition == StackTransition.PlusMorph) MORPH_GESTURE_K else 1f
-    return (start + fraction.coerceIn(0f, 1f) * k).coerceIn(0f, 1f)
-}
+/** Dismiss progress (0 = page fully shown, 1 = page gone) after a back gesture travelled [fraction]. */
+fun gestureDismissProgress(start: Float, fraction: Float): Float =
+    (start + fraction.coerceIn(0f, 1f)).coerceIn(0f, 1f)
 
 private const val SLIDE_MS = 350
-private const val UNDERLAY_DIM = 0.12f
+private const val UNDERLAY_DIM = 0.15f
 
-// ---- Plus container transform (the single implementation of the "+" morph) ----
+@Composable
+fun rememberDeviceCornerRadius(): androidx.compose.ui.unit.Dp {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return remember(view, density) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val insets = view.rootWindowInsets
+            val corner = insets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)
+            val px = corner?.radius ?: 0
+            if (px > 0) {
+                with(density) { px.toDp() }
+            } else {
+                32.dp
+            }
+        } else {
+            32.dp
+        }
+    }
+}
+
 
 /** Monochrome iOS colours from design/ios-design-system.md (no Material tints). Accent = links only. */
 @Immutable
@@ -128,86 +115,7 @@ private val LightNeutrals = StackNeutrals(
 /** Picks the dark or light neutral set from the current theme background. */
 @Composable
 fun stackNeutrals(): StackNeutrals =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) DarkNeutrals else LightNeutrals
-
-/** How far the tab page / dock has exited (0..1); follows the tab exit curve, done by t = 160/350. */
-fun plusBarOffsetFraction(t: Float): Float = tabExitOffsetFraction(t) / tabExitOffsetFraction(1f)
-
-/** Opacity of the exiting tab page: fades out together with its slide. */
-fun plusTabAlpha(t: Float): Float = 1f - plusBarOffsetFraction(t)
-
-/**
- * Normalised position (0 = at the + button, 1 = at screen centre / full size) shared by
- * the circle and the page; it is the progress of the page scale curve, so both move together.
- */
-internal fun plusTravel(t: Float): Float = (plusPageScale(t) - plusPageScale(0f)) / (1f - plusPageScale(0f))
-
-private val CircleEndDiameter = 200.dp
-private val CircleFallbackDiameter = 56.dp
-private val PageMaxCorner = 28.dp
-private val HairlineWidth = 0.5.dp
-
-/** Never fully transparent while expanding, so the page is rendered (and warmed up) before it shows. */
-private const val MIN_DRAW_ALPHA = 0.004f
-
-/** Tab content transform for morph progress [t]. */
-internal fun GraphicsLayerScope.applyPlusTab(t: Float) {
-    translationX = tabExitOffsetFraction(t) * size.width
-    alpha = plusTabAlpha(t)
-}
-
-/** Expanding page transform: drawn at the circle's centre, scaled by plusPageScale, faded by plusPageAlpha. */
-internal fun GraphicsLayerScope.applyPlusPage(t: Float, buttonBounds: Rect) {
-    val travel = plusTravel(t)
-    val start = startCenter(buttonBounds, size.width, size.height)
-    val cx = start.x + (size.width / 2f - start.x) * travel
-    val cy = start.y + (size.height / 2f - start.y) * travel
-    val s = plusPageScale(t)
-    scaleX = s
-    scaleY = s
-    translationX = cx - size.width / 2f
-    translationY = cy - size.height / 2f
-    alpha = max(plusPageAlpha(t), MIN_DRAW_ALPHA)
-    val corner = PageMaxCorner.toPx() * (1f - travel) / s
-    if (corner > 0.5f) {
-        shape = RoundedCornerShape(corner)
-        clip = true
-    }
-}
-
-private fun startCenter(bounds: Rect, w: Float, h: Float): Offset =
-    if (bounds.isEmpty) Offset(w / 2f, h * 0.9f) else bounds.center
-
-/** The button-coloured circle that grows from the + toward screen centre while fading out. */
-@Composable
-internal fun PlusMorphCircle(
-    t: () -> Float,
-    buttonBounds: () -> Rect,
-    color: Color,
-    glyphColor: Color,
-    hairlineColor: Color,
-) {
-    Canvas(Modifier.fillMaxSize()) {
-        val v = t()
-        val a = plusCircleAlpha(v)
-        if (a <= 0f) return@Canvas
-        val bounds = buttonBounds()
-        val travel = plusTravel(v)
-        val startD = if (bounds.isEmpty) CircleFallbackDiameter.toPx() else bounds.minDimension
-        val d = startD + (CircleEndDiameter.toPx() - startD) * travel
-        val start = startCenter(bounds, size.width, size.height)
-        val c = Offset(
-            start.x + (size.width / 2f - start.x) * travel,
-            start.y + (size.height / 2f - start.y) * travel
-        )
-        drawCircle(color = color, radius = d / 2f, center = c, alpha = a)
-        drawCircle(color = hairlineColor, radius = d / 2f, center = c, alpha = a, style = Stroke(HairlineWidth.toPx()))
-        val arm = d * 0.18f
-        val stroke = d * 0.035f
-        drawLine(glyphColor, Offset(c.x - arm, c.y), Offset(c.x + arm, c.y), stroke, StrokeCap.Round, alpha = a)
-        drawLine(glyphColor, Offset(c.x, c.y - arm), Offset(c.x, c.y + arm), stroke, StrokeCap.Round, alpha = a)
-    }
-}
+    if (MiuixTheme.colorScheme.background.luminance() < 0.5f) DarkNeutrals else LightNeutrals
 
 // ---- Stack controller ----
 
@@ -223,9 +131,6 @@ internal class StackHostController(initial: List<Route>, private val scope: Coro
     private var job: Job? = null
     private var gestureStart = 0f
     private var gestureActive = false
-
-    private val topTransition: StackTransition
-        get() = transitionFor(shown, shown.lastIndex)
 
     /** True while a push/pop/morph/settle animation job is running. */
     var animating by mutableStateOf(false)
@@ -273,13 +178,7 @@ internal class StackHostController(initial: List<Route>, private val scope: Coro
     private suspend fun animateTo(target: Float) {
         val from = progress
         if (from == target) return
-        val dist = abs(target - from)
-        val spec = if (topTransition == StackTransition.PlusMorph) {
-            val total = if (target < from) PLUS_EXPAND_MS else PLUS_COLLAPSE_MS
-            tween<Float>(max(1, (total * dist).roundToInt()), easing = LinearEasing)
-        } else {
-            tween(max(1, (SLIDE_MS * dist).roundToInt()), easing = DecelerateEasing)
-        }
+        val spec = tween<Float>(max(1, (SLIDE_MS * abs(target - from)).roundToInt()), easing = DecelerateEasing)
         animate(from, target, animationSpec = spec) { v, _ -> progress = v }
     }
 
@@ -291,7 +190,7 @@ internal class StackHostController(initial: List<Route>, private val scope: Coro
 
     fun updateGesture(fraction: Float) {
         if (!gestureActive) return
-        progress = gestureDismissProgress(gestureStart, fraction, topTransition)
+        progress = gestureDismissProgress(gestureStart, fraction)
     }
 
     /**
@@ -312,24 +211,19 @@ internal class StackHostController(initial: List<Route>, private val scope: Coro
 }
 
 /**
- * Own screen stack: draws [root] (tabs) plus the pushed pages of [nav]. Library pages pushed
- * from the "+" use the plus container transform; other pages use the iOS horizontal slide.
+ * Own screen stack: draws [root] (tabs) plus the pushed pages of [nav] with the iOS horizontal slide.
  * Back = drag right anywhere on the page (horizontally scrolling children consume first),
  * system predictive back, or a plain back press — all drive the same dismiss progress.
+ * A modal editor page ([isModalEditor]) takes no swipe-back and cross-fades instead.
  *
- * [bar] is drawn above [root] (below pages) and gets the dock offset (0 in place, 1 off-screen).
- * [plusButtonBounds] is the + button rect in this host's coordinates (Rect.Zero = bottom centre).
+ * [bar] is drawn above [root] (dock, gallery viewer) and below pushed pages.
  */
 @Composable
 fun StackHost(
     nav: NavState,
     onPop: () -> Unit,
     modifier: Modifier = Modifier,
-    plusButtonBounds: () -> Rect = { Rect.Zero },
-    plusCircleColor: Color = stackNeutrals().card,
-    plusGlyphColor: Color = stackNeutrals().text,
-    plusHairlineColor: Color = stackNeutrals().hairline,
-    bar: @Composable (barOffsetFraction: () -> Float) -> Unit = {},
+    bar: @Composable () -> Unit = {},
     root: @Composable () -> Unit,
     page: @Composable (Route) -> Unit,
 ) {
@@ -339,7 +233,6 @@ fun StackHost(
 
     val latestOnPop by rememberUpdatedState(onPop)
     val latestNav by rememberUpdatedState(nav)
-    val latestBounds by rememberUpdatedState(plusButtonBounds)
     val holder = rememberSaveableStateHolder()
     // Drop saved page state once a route is neither in the target stack nor still being drawn.
     val savedKeys = remember { mutableSetOf<String>() }
@@ -369,42 +262,35 @@ fun StackHost(
 
     val shown = ctl.shown
     val n = shown.size
-    val rootMorphs = n > 0 && transitionFor(shown, 0) == StackTransition.PlusMorph
     val neutrals = stackNeutrals()
     val background = neutrals.background
     val onBackground = neutrals.text
+    val deviceCornerRadius = rememberDeviceCornerRadius()
 
     // Every layer keeps one stable graphicsLayer + drawWithContent chain; only the role read inside
     // the lambdas changes, so transitions never create or drop render layers mid-animation.
-    val baseRole = when {
-        n == 0 -> LayerRole.Identity
-        n == 1 && !rootMorphs -> LayerRole.Underlay
-        n == 1 -> LayerRole.Identity
+    val fading = shown.lastOrNull()?.isModalEditor == true
+    val underlayRole = if (fading) LayerRole.StillUnderlay else LayerRole.Underlay
+    val baseRole = when (n) {
+        0 -> LayerRole.Identity
+        1 -> underlayRole
         else -> LayerRole.Hidden
     }
-    val rootRole = if (n == 1 && rootMorphs) LayerRole.PlusTab else LayerRole.Identity
 
     Box(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().roleLayer(baseRole, ctl, latestBounds)) {
-            Box(Modifier.fillMaxSize().roleLayer(rootRole, ctl, latestBounds)) { root() }
-            bar {
-                when {
-                    !rootMorphs -> 0f
-                    n == 1 -> plusBarOffsetFraction(1f - ctl.progress)
-                    else -> 1f
-                }
-            }
+        Box(Modifier.fillMaxSize().roleLayer(baseRole, ctl, deviceCornerRadius)) {
+            root()
+            bar()
         }
 
         for (i in max(0, n - 2) until n) {
             val route = shown[i]
             key(route) {
                 val isTop = i == n - 1
-                val morph = transitionFor(shown, i) == StackTransition.PlusMorph
-                val gestureEnabled = rememberUpdatedState(isTop)
+                val gestureEnabled = rememberUpdatedState(isTop && !route.isModalEditor)
                 val role = when {
-                    !isTop -> LayerRole.Underlay
-                    morph -> LayerRole.PlusPage
+                    !isTop -> underlayRole
+                    fading -> LayerRole.FadeTop
                     else -> LayerRole.SlideTop
                 }
                 Box(
@@ -418,10 +304,7 @@ fun StackHost(
                             onCommit = { latestOnPop() }
                         )
                 ) {
-                    if (isTop && morph) {
-                        PlusMorphCircle({ 1f - ctl.progress }, { latestBounds() }, plusCircleColor, plusGlyphColor, plusHairlineColor)
-                    }
-                    Box(Modifier.fillMaxSize().roleLayer(role, ctl, latestBounds).background(background)) {
+                    Box(Modifier.fillMaxSize().roleLayer(role, ctl, deviceCornerRadius).background(background)) {
                         CompositionLocalProvider(LocalContentColor provides onBackground) {
                             holder.SaveableStateProvider(route.toString()) { page(route) }
                         }
@@ -438,12 +321,12 @@ fun StackHost(
     }
 }
 
-private enum class LayerRole { Identity, Hidden, Underlay, SlideTop, PlusTab, PlusPage }
+private enum class LayerRole { Identity, Hidden, Underlay, StillUnderlay, SlideTop, FadeTop }
 
 private fun Modifier.roleLayer(
     role: LayerRole,
     ctl: StackHostController,
-    bounds: () -> Rect,
+    deviceCornerRadius: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
 ): Modifier = graphicsLayer {
     val p = ctl.progress
     when (role) {
@@ -455,9 +338,21 @@ private fun Modifier.roleLayer(
         } else {
             translationX = swipeBackUnderlayOffsetFraction(p) * size.width
         }
-        LayerRole.SlideTop -> translationX = p * size.width
-        LayerRole.PlusTab -> applyPlusTab(1f - p)
-        LayerRole.PlusPage -> applyPlusPage(1f - p, bounds())
+        LayerRole.SlideTop -> {
+            translationX = p * size.width
+            if (p > 0.001f && deviceCornerRadius.value > 0f) {
+                clip = true
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                    topStart = deviceCornerRadius,
+                    bottomStart = deviceCornerRadius,
+                    topEnd = 0.dp,
+                    bottomEnd = 0.dp,
+                )
+            }
+        }
+        // Page under a fading editor: stays put, and is not drawn once covered.
+        LayerRole.StillUnderlay -> if (p <= 0f) alpha = 0f
+        LayerRole.FadeTop -> alpha = 1f - p.coerceIn(0f, 1f)
     }
 }.drawWithContent {
     drawContent()

@@ -32,15 +32,6 @@ fun pagerNeedsScroll(target: Int, currentPage: Int, offsetFraction: Float): Bool
 fun settledTabWrite(currentPage: Int, offsetFraction: Float, navTab: Int, userDriven: Boolean): Int? =
     if (userDriven && abs(offsetFraction) <= REST_EPSILON && currentPage != navTab) currentPage else null
 
-/** Dock pill position: [override] (a dock drag) blended into [source] (the pager), clamped to the tabs. */
-fun dockPillPosition(source: Float, override: Float, overrideWeight: Float, maxIndex: Int = Int.MAX_VALUE): Float {
-    val w = overrideWeight.coerceIn(0f, 1f)
-    return (source + (override - source) * w).coerceIn(0f, maxIndex.toFloat())
-}
-
-/** Continuous pager position (page + offset), what the dock pill follows. */
-fun PagerState.continuousPosition(): Float = currentPage + currentPageOffsetFraction
-
 private val TabSpring = spring<Float>(dampingRatio = 1f, stiffness = 380f)
 
 private class SyncFlags {

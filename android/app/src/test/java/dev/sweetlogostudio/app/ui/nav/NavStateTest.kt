@@ -10,7 +10,7 @@ import org.junit.Test
 
 class NavStateTest {
     @Test fun selectTabClearsStack() {
-        val s = NavState(MainTab.Logo, listOf(Route.LogoLibrary)).selectTab(MainTab.Settings)
+        val s = NavState(MainTab.Logo, listOf(Route.Studio)).selectTab(MainTab.Settings)
         assertEquals(MainTab.Settings, s.tab); assertTrue(s.stack.isEmpty())
     }
 
@@ -19,20 +19,14 @@ class NavStateTest {
     @Test fun popOnEmptyIsNoop() = assertEquals(NavState(), NavState().pop())
 
     @Test fun popDuringTransitionLeavesOneTop() {
-        val s = NavState(MainTab.Logo).push(Route.LogoLibrary).push(Route.LogoPreview("a")).pop().pop().pop()
+        val s = NavState(MainTab.Logo).push(Route.Studio).push(Route.Compare("a")).pop().pop().pop()
         assertNull(s.top); assertEquals(MainTab.Logo, s.tab)
-    }
-
-    @Test fun plusTargets() {
-        assertEquals(Route.LogoLibrary, plusTargetFor(MainTab.Logo))
-        assertEquals(Route.AnimLibrary, plusTargetFor(MainTab.Animation))
-        assertNull(plusTargetFor(MainTab.Home)); assertNull(plusTargetFor(MainTab.Settings))
     }
 
     @Test fun saverRoundTrip() {
         val original = NavState(
             MainTab.Animation,
-            listOf(Route.AnimLibrary, Route.AnimPreview("x"), Route.Compare("c:1"), Route.Studio, Route.BackupRestore, Route.Credits)
+            listOf(Route.Compare("c:1"), Route.Studio, Route.BackupRestore, Route.Credits)
         )
         val scope = object : SaverScope { override fun canBeSaved(value: Any) = true }
         val saved = with(NavStateSaver) { scope.save(original) }

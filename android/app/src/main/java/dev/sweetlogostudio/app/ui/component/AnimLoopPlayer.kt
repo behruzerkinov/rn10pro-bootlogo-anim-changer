@@ -130,12 +130,13 @@ fun rememberIsStarted(): Boolean {
 
 private const val TARGET_DECODE_PX = 720
 
-private fun decodeFrame(file: File): Bitmap? {
+/** [file] sampled down while its longest side stays at least [targetPx]. Blocking. */
+internal fun decodeFrame(file: File, targetPx: Int = TARGET_DECODE_PX): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
     var sample = 1
     val longest = maxOf(bounds.outWidth, bounds.outHeight)
-    while (longest / (sample * 2) >= TARGET_DECODE_PX) sample *= 2
+    while (longest / (sample * 2) >= targetPx) sample *= 2
     return BitmapFactory.decodeFile(
         file.absolutePath,
         BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }

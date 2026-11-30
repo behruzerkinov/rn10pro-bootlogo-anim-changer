@@ -17,3 +17,6 @@ android/local.properties
 .claude/
 docs/
 design/
+
+# local code map
+graphify-out/

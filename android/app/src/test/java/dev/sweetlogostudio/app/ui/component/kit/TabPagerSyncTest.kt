@@ -34,14 +34,4 @@ class TabPagerSyncTest {
         // Gap between drag end and snap fling: not at rest yet.
         assertNull(settledTabWrite(currentPage = 1, offsetFraction = 0.4f, navTab = 0, userDriven = true))
     }
-
-    @Test
-    fun pillPosition_blendsOverrideIntoSource() {
-        assertEquals(2.5f, dockPillPosition(source = 1f, override = 2.5f, overrideWeight = 1f), 1e-4f)
-        assertEquals(1f, dockPillPosition(source = 1f, override = 2.5f, overrideWeight = 0f), 1e-4f)
-        assertEquals(1.75f, dockPillPosition(source = 1f, override = 2.5f, overrideWeight = 0.5f), 1e-4f)
-        // Clamped to the tab range.
-        assertEquals(3f, dockPillPosition(source = 3.4f, override = 0f, overrideWeight = 0f, maxIndex = 3), 1e-4f)
-        assertEquals(0f, dockPillPosition(source = -0.2f, override = 0f, overrideWeight = 0f, maxIndex = 3), 1e-4f)
-    }
 }

@@ -21,12 +21,8 @@ class AppSettingsStore(context: Context) {
     private val dataStore = context.applicationContext.settingsDataStore
 
     private object Keys {
-        val LIQUID_GLASS = booleanPreferencesKey("liquid_glass")
-        val NATIVE_BLUR = booleanPreferencesKey("native_blur")
+        val BLUR_EFFECTS = booleanPreferencesKey("native_blur")
         val THEME_MODE = stringPreferencesKey("theme_mode")
-
-        /** Legacy key; read once as the default for [LIQUID_GLASS] until the new key is written. */
-        val LEGACY_ENABLE_BLUR = booleanPreferencesKey("enable_blur")
     }
 
     val flow: Flow<AppSettings> = dataStore.data
@@ -38,8 +34,7 @@ class AppSettingsStore(context: Context) {
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         dataStore.edit { prefs ->
             val next = transform(readSettings(prefs))
-            prefs[Keys.LIQUID_GLASS] = next.liquidGlass
-            prefs[Keys.NATIVE_BLUR] = next.nativeBlur
+            prefs[Keys.BLUR_EFFECTS] = next.blurEffects
             prefs[Keys.THEME_MODE] = next.themeMode.name
         }
     }
@@ -47,8 +42,7 @@ class AppSettingsStore(context: Context) {
     private fun readSettings(prefs: Preferences): AppSettings {
         val defaults = AppSettings()
         return AppSettings(
-            liquidGlass = prefs[Keys.LIQUID_GLASS] ?: prefs[Keys.LEGACY_ENABLE_BLUR] ?: defaults.liquidGlass,
-            nativeBlur = prefs[Keys.NATIVE_BLUR] ?: defaults.nativeBlur,
+            blurEffects = prefs[Keys.BLUR_EFFECTS] ?: defaults.blurEffects,
             themeMode = themeModeFromStored(prefs[Keys.THEME_MODE]),
         )
     }

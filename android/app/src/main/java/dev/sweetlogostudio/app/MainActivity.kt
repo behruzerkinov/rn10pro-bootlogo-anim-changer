@@ -8,6 +8,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,17 +22,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
-import dev.sweetlogostudio.app.data.model.LogoEntry
 import dev.sweetlogostudio.app.ui.launch.LaunchMotion
 import dev.sweetlogostudio.app.ui.nav.StackHost
-import dev.sweetlogostudio.app.ui.nav.plusTargetFor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,11 +37,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,39 +57,50 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.rememberCoroutineScope
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import dev.sweetlogostudio.app.ui.component.AppDock
+import dev.sweetlogostudio.app.ui.gallery.GalleryKind
+import dev.sweetlogostudio.app.ui.gallery.GalleryScreen
+import dev.sweetlogostudio.app.ui.gallery.GalleryState
+import dev.sweetlogostudio.app.ui.gallery.GalleryViewer
+import dev.sweetlogostudio.app.ui.gallery.LogoFilter
+import dev.sweetlogostudio.app.ui.gallery.ThumbStore
+import dev.sweetlogostudio.app.ui.screen.library.rememberAnimPicker
+import dev.sweetlogostudio.app.ui.screen.library.rememberLogoPicker
 import dev.sweetlogostudio.app.data.model.MainTab
 import dev.sweetlogostudio.app.data.model.PillKind
 import dev.sweetlogostudio.app.ui.component.ActivityStatusPill
-import dev.sweetlogostudio.app.ui.component.FloatingDock
 import dev.sweetlogostudio.app.ui.component.kit.TabPager
 import dev.sweetlogostudio.app.ui.component.kit.AppRow
 import dev.sweetlogostudio.app.ui.component.kit.AppSheet
+import dev.sweetlogostudio.app.ui.component.kit.LocalPopupBlur
 import dev.sweetlogostudio.app.ui.component.kit.LocalRootSheets
+import dev.sweetlogostudio.app.ui.component.kit.PopupBlurState
+import dev.sweetlogostudio.app.ui.component.kit.PopupSpring
+import dev.sweetlogostudio.app.ui.component.kit.popupBlur
 import dev.sweetlogostudio.app.ui.component.kit.ProvideSurfaceBackdrop
 import dev.sweetlogostudio.app.ui.component.kit.RootSheetsState
-import dev.sweetlogostudio.app.ui.component.kit.continuousPosition
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.mutableIntStateOf
 import dev.sweetlogostudio.app.ui.theme.SurfaceMode
 import dev.sweetlogostudio.app.ui.component.StudioTopBar
-import dev.sweetlogostudio.app.ui.screen.AnimTabScreen
 import dev.sweetlogostudio.app.ui.screen.BackupRestoreScreen
 import dev.sweetlogostudio.app.ui.screen.CreditsScreen
 import dev.sweetlogostudio.app.ui.screen.HomeScreen
-import dev.sweetlogostudio.app.ui.screen.LogoTabScreen
 import dev.sweetlogostudio.app.ui.screen.SettingsScreen
-import dev.sweetlogostudio.app.ui.screen.library.AnimLibrary
-import dev.sweetlogostudio.app.ui.screen.library.AnimPreviewScreen
 import dev.sweetlogostudio.app.ui.screen.library.CompareScreen
-import dev.sweetlogostudio.app.ui.screen.library.LogoLibrary
-import dev.sweetlogostudio.app.ui.screen.library.LogoPreviewScreen
 import dev.sweetlogostudio.app.ui.screen.StudioScreen
+import dev.sweetlogostudio.app.ui.editor.PhotoEditorScreen
 import dev.sweetlogostudio.app.ui.nav.NavState
 import dev.sweetlogostudio.app.ui.nav.NavStateSaver
 import dev.sweetlogostudio.app.ui.nav.Route
 import dev.sweetlogostudio.app.ui.nav.pop
 import dev.sweetlogostudio.app.ui.nav.push
 import dev.sweetlogostudio.app.ui.nav.selectTab
+import dev.sweetlogostudio.app.ui.theme.AppDimens
+import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
 import dev.sweetlogostudio.app.ui.theme.LocalSurfaceMode
 import dev.sweetlogostudio.app.ui.theme.SweetTheme
 import dev.sweetlogostudio.app.ui.theme.keepSplash
@@ -103,6 +111,7 @@ import dev.sweetlogostudio.app.ui.viewmodel.MainViewModel
 import kotlinx.coroutines.CancellationException
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -125,12 +134,15 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
     val backdropEnabled = surfaceMode != SurfaceMode.Solid
     val pillMessage by viewModel.pillMessage.collectAsStateWithLifecycle()
     val studioState by viewModel.studioState.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
 
     var nav by rememberSaveable(stateSaver = NavStateSaver) { mutableStateOf(NavState()) }
     val context = LocalContext.current
 
     var lastBackSwipeMs by remember { mutableLongStateOf(0L) }
-    val plusBounds = remember { BoundsHolder() }
+    val scope = rememberCoroutineScope()
+    val gallery = remember { GalleryState(scope) }
+    val thumbs = remember { ThumbStore() }
     // Root tab pager (addendum A6): nav.tab is the single source of truth.
     val pagerState = rememberPagerState(initialPage = nav.tab.ordinal) { MainTab.entries.size }
     var tabTapGeneration by remember { mutableIntStateOf(0) }
@@ -153,30 +165,23 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
         }
     }
 
-    val detailId = (nav.top as? Route.LogoPreview)?.id
-    val detailEntry = remember(uiState.entries, detailId) {
-        detailId?.let { id -> uiState.entries.firstOrNull { it.id == id } }
-    }
+    // Show a logo in the gallery viewer (after an import, or "Inspect" in Studio).
     fun openDetail(id: String) {
-        val route = Route.LogoPreview(id)
-        if (nav.top == route) return
         viewModel.resetDetailState()
-        nav = nav.push(route)
+        nav = nav.selectTab(MainTab.Logo)
+        gallery.logoFilter = LogoFilter.All
+        gallery.open(GalleryKind.Logo, id)
     }
     LaunchedEffect(viewModel) {
         viewModel.openDetailRequests.collect { id -> openDetail(id) }
     }
-    // Pop a preview only if its entry was observed present and then disappeared (deleted);
-    // a freshly pushed preview whose entries have not arrived yet is never auto-popped.
-    var detailSeen by remember(detailId) { mutableStateOf(false) }
-    LaunchedEffect(detailId, detailEntry) {
-        if (detailId == null) return@LaunchedEffect
-        if (detailEntry != null) {
-            detailSeen = true
-        } else if (detailSeen) {
-            nav = nav.pop()
-        }
+    // A tab change or a Studio visit that did not come from the viewer closes it.
+    LaunchedEffect(nav.tab) {
+        val kind = gallery.session?.kind ?: return@LaunchedEffect
+        val home = if (kind == GalleryKind.Logo) MainTab.Logo else MainTab.Animation
+        if (nav.tab != home) gallery.dismissNow()
     }
+    LaunchedEffect(studioInStack) { if (studioInStack) gallery.dismissNow() }
     val currentEntry = remember(uiState.entries, uiState.deviceInfo.currentEntry) {
         viewModel.currentEntry(uiState)
     }
@@ -209,6 +214,8 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
         val backdrop = rememberLayerBackdrop()
         var plusSheetVisible by remember { mutableStateOf(false) }
         LaunchedEffect(nav.stack.isEmpty()) { if (nav.stack.isNotEmpty()) plusSheetVisible = false }
+        val pickLogo = rememberLogoPicker(viewModel)
+        val pickAnim = rememberAnimPicker(viewModel)
 
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val dockBottomClearance = 104.dp + navBottom
@@ -221,50 +228,70 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
 
         val rootSheets = remember { RootSheetsState() }
         val rootMissing = !uiState.loading && !uiState.deviceInfo.rootAvailable
-        val palette = dev.sweetlogostudio.app.ui.theme.LocalAppPalette.current
-        CompositionLocalProvider(LocalSurfaceMode provides surfaceMode, LocalRootSheets provides rootSheets) {
-            Box(Modifier.fillMaxSize()) {
+        val palette = LocalAppPalette.current
+        val popupStack = remember { PopupBlurState() }
+        val blurPopups = surfaceMode == SurfaceMode.Blur
+        // The root-access card is a popup of its own, below the sheets. Read in layer/draw blocks only.
+        val rootGate = animateFloatAsState(if (rootMissing) 1f else 0f, PopupSpring, label = "root-gate")
+        val rootGateOnScreen by remember { derivedStateOf { rootGate.value > 0.001f } }
+        CompositionLocalProvider(
+            LocalSurfaceMode provides surfaceMode,
+            LocalRootSheets provides rootSheets,
+            LocalPopupBlur provides popupStack,
+        ) {
+            // The Miuix Scaffold hosts every popup (bottom sheets) above all app content.
+            Scaffold(containerColor = palette.page, contentWindowInsets = WindowInsets(0, 0, 0, 0)) { _ ->
+            // Everything below the popup host: blurred while any sheet is up.
+            Box(Modifier.fillMaxSize().popupBlur(blurPopups) { popupStack.progress }) {
+            // Everything below the root-access card.
+            Box(Modifier.fillMaxSize().popupBlur(blurPopups) { rootGate.value }) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .then(if (rootMissing) Modifier.blur(18.dp) else Modifier)
+                    .background(palette.page)
             ) {
                 StackHost(
                     nav = nav,
                     onPop = { nav = nav.pop() },
-                    plusButtonBounds = { plusBounds.rect },
-                    bar = { barOffset ->
+                    bar = {
                         ProvideSurfaceBackdrop(backdrop) {
                             Box(Modifier.fillMaxSize()) {
-                                // Stateless dock: pill follows the pager; slides down while the + page expands.
-                                FloatingDock(
+                                AppDock(
                                     selected = nav.tab,
+                                    // Live pager position: the pill follows a page swipe.
+                                    position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                                     onSelect = { tab ->
                                         tabTapGeneration++
                                         nav = nav.selectTab(tab)
                                     },
-                                    // One + on every tab: Logo/Animation morph into their library,
-                                    // Home/Settings open the "new" sheet.
-                                    plusVisible = true,
-                                    onPlus = { bounds ->
-                                        if (!bounds.isEmpty) plusBounds.rect = bounds
-                                        val target = plusTargetFor(nav.tab)
-                                        if (target != null) nav = nav.push(target) else plusSheetVisible = true
+                                    // "+" adds to the gallery you are in; elsewhere it asks which.
+                                    onPlus = {
+                                        when (nav.tab) {
+                                            MainTab.Logo -> pickLogo()
+                                            MainTab.Animation -> pickAnim()
+                                            else -> plusSheetVisible = true
+                                        }
                                     },
-                                    onPlusBounds = { bounds -> plusBounds.rect = bounds },
-                                    barOffsetFraction = barOffset,
-                                    pillPosition = { pagerState.continuousPosition() },
-                                    modifier = Modifier.align(Alignment.BottomCenter)
+                                    modifier = Modifier.align(Alignment.BottomCenter),
                                 )
-                                // Polarsteps-style bottom modal above the dock
+                                // Covers tabs and dock; pushed pages (Compare) slide over it.
+                                GalleryViewer(
+                                    gallery = gallery,
+                                    thumbs = thumbs,
+                                    state = uiState,
+                                    viewModel = viewModel,
+                                    interactive = nav.stack.isEmpty(),
+                                    onCompare = { id -> nav = nav.push(Route.Compare(id)) },
+                                    onEdit = { id -> nav = nav.push(Route.Edit(id)) },
+                                )
+                                // Polarsteps-style bottom modal
                                 AppSheet(
                                     visible = plusSheetVisible,
                                     onDismiss = { plusSheetVisible = false }
                                 ) {
                                     var choice by remember { mutableIntStateOf(0) }
                                     Column(
-                                        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                                        Modifier.fillMaxWidth().padding(horizontal = AppDimens.PageMargin, vertical = 4.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
                                         Text(
@@ -329,7 +356,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                                 .background(palette.ink)
                                                 .clickable {
                                                     plusSheetVisible = false
-                                                    nav = nav.push(if (choice == 0) Route.LogoLibrary else Route.AnimLibrary)
+                                                    if (choice == 0) pickLogo() else pickAnim()
                                                 },
                                             contentAlignment = Alignment.Center,
                                         ) {
@@ -355,18 +382,19 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                         }
                     },
                     root = {
-                        // Sampling layer for Miuix liquid glass refraction
+                        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                        val topBarContentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = statusTop + dev.sweetlogostudio.app.ui.component.kit.AppHeaderTokens.Height + 12.dp,
+                            end = 16.dp,
+                            bottom = dockBottomClearance
+                        )
+                        // Sampling layer for the dock's Miuix blur
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background)
-                                .then(
-                                    if (backdropEnabled) {
-                                        Modifier.layerBackdrop(backdrop)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
+                                .background(palette.page)
+                                .then(if (backdropEnabled) Modifier.layerBackdrop(backdrop) else Modifier)
                         ) {
                             TabPager(
                                 state = pagerState,
@@ -376,53 +404,46 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                 onUserSettled = { tab -> if (nav.tab != tab) nav = nav.selectTab(tab) },
                                 modifier = Modifier.fillMaxSize()
                             ) { pageTab ->
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    if (pageTab != MainTab.Settings) ProvideSurfaceBackdrop(backdrop) {
-                                        StudioTopBar(
-                                            title = pageTab.label,
-                                            deviceInfo = uiState.deviceInfo,
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxWidth()
-                                    ) {
-                                        when (pageTab) {
-                                            MainTab.Home -> HomeScreen(
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    when (pageTab) {
+                                        MainTab.Home -> {
+                                            HomeScreen(
                                                 active = nav.tab == pageTab,
                                                 state = uiState,
                                                 viewModel = viewModel,
-                                                contentPadding = dockContentPadding,
-                                                onOpenLogo = { nav = nav.push(Route.LogoLibrary) },
-                                                onOpenAnim = { nav = nav.push(Route.AnimLibrary) },
+                                                contentPadding = topBarContentPadding,
+                                                onOpenLogo = { nav = nav.selectTab(MainTab.Logo) },
+                                                onOpenAnim = { nav = nav.selectTab(MainTab.Animation) },
                                             )
-
-                                            MainTab.Logo -> LogoTabScreen(
-                                                active = nav.tab == pageTab,
-                                                state = uiState,
-                                                viewModel = viewModel,
-                                                contentPadding = dockContentPadding
-                                            )
-
-                                            MainTab.Animation -> AnimTabScreen(
-                                                active = nav.tab == pageTab,
-                                                state = uiState,
-                                                viewModel = viewModel,
-                                                contentPadding = dockContentPadding
-                                            )
-
-                                            MainTab.Settings -> SettingsScreen(
-                                                settings = appSettings,
-                                                onThemeMode = viewModel::setThemeMode,
-                                                onLiquidGlass = viewModel::setLiquidGlass,
-                                                onNativeBlur = viewModel::setNativeBlur,
-                                                onOpenBackupRestore = { nav = nav.push(Route.BackupRestore) },
-                                                onOpenCredits = { nav = nav.push(Route.Credits) },
-                                                bottomPadding = dockBottomClearance
+                                            StudioTopBar(
+                                                title = pageTab.label,
+                                                deviceInfo = uiState.deviceInfo,
+                                                modifier = Modifier.align(Alignment.TopCenter),
                                             )
                                         }
+
+                                        MainTab.Logo, MainTab.Animation -> GalleryScreen(
+                                            kind = if (pageTab == MainTab.Logo) GalleryKind.Logo else GalleryKind.Anim,
+                                            state = uiState,
+                                            viewModel = viewModel,
+                                            gallery = gallery,
+                                            thumbs = thumbs,
+                                            contentPadding = topBarContentPadding,
+                                            active = nav.tab == pageTab,
+                                        )
+
+                                        MainTab.Settings -> SettingsScreen(
+                                            settings = appSettings,
+                                            updateState = updateState,
+                                            onThemeMode = viewModel::setThemeMode,
+                                            onBlurEffects = viewModel::setBlurEffects,
+                                            onOpenBackupRestore = { nav = nav.push(Route.BackupRestore) },
+                                            onOpenCredits = { nav = nav.push(Route.Credits) },
+                                            onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
+                                            onStartDownload = viewModel::startUpdateDownload,
+                                            onInstallUpdate = viewModel::installUpdate,
+                                            bottomPadding = dockBottomClearance,
+                                        )
                                     }
                                 }
                             }
@@ -430,48 +451,6 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                     },
                     page = { route ->
                         when (route) {
-                            Route.LogoLibrary -> LogoLibrary(
-                                state = uiState,
-                                viewModel = viewModel,
-                                onBack = { nav = nav.pop() },
-                                onOpen = { id -> openDetail(id) }
-                            )
-
-                            Route.AnimLibrary -> AnimLibrary(
-                                state = uiState,
-                                viewModel = viewModel,
-                                onBack = { nav = nav.pop() },
-                                onOpen = { id -> nav = nav.push(Route.AnimPreview(id)) }
-                            )
-
-                            is Route.LogoPreview -> {
-                                val entry = uiState.entries.firstOrNull { it.id == route.id }
-                                if (entry != null) {
-                                    val linkedAnim = remember(uiState.anims, entry) {
-                                        viewModel.linkedAnim(entry.id, uiState)
-                                    }
-                                    LogoPreviewScreen(
-                                        entry = entry,
-                                        linkedAnim = linkedAnim,
-                                        state = uiState,
-                                        viewModel = viewModel,
-                                        onBack = { nav = nav.pop() },
-                                        onCompare = { nav = nav.push(Route.Compare(entry.id)) }
-                                    )
-                                } else {
-                                    Box(Modifier.fillMaxSize())
-                                }
-                            }
-
-                            is Route.AnimPreview -> {
-                                val anim = uiState.anims.firstOrNull { it.id == route.id }
-                                if (anim != null) {
-                                    AnimPreviewScreen(anim = anim, state = uiState, viewModel = viewModel, onBack = { nav = nav.pop() })
-                                } else {
-                                    Box(Modifier.fillMaxSize())
-                                }
-                            }
-
                             is Route.Compare -> {
                                 val entry = uiState.entries.firstOrNull { it.id == route.id }
                                 if (entry != null) {
@@ -481,13 +460,22 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                 }
                             }
 
+                            is Route.Edit -> {
+                                val entry = uiState.entries.firstOrNull { it.id == route.id }
+                                // Only ever pops itself: it can also be asked while already leaving.
+                                val close: () -> Unit = { if (nav.top == route) nav = nav.pop() }
+                                if (entry != null) {
+                                    PhotoEditorScreen(entry = entry, viewModel = viewModel, onClose = close)
+                                } else {
+                                    Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
+                                    LaunchedEffect(route, uiState.loading) { if (!uiState.loading) close() }
+                                }
+                            }
+
                             Route.Studio -> StudioScreen(
                                 viewModel = viewModel,
                                 onBack = { nav = nav.pop() },
-                                onOpenDetail = { id ->
-                                    viewModel.resetDetailState()
-                                    nav = nav.pop().push(Route.LogoPreview(id))
-                                }
+                                onOpenDetail = { id -> openDetail(id) }
                             )
 
                             Route.Credits -> CreditsScreen(onBack = { nav = nav.pop() })
@@ -517,92 +505,108 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                         .padding(top = 56.dp, start = 16.dp, end = 16.dp)
                 )
             }
-            if (rootMissing) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.35f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val cardShape = RoundedCornerShape(26.dp)
-                    Column(
-                        modifier = Modifier
-                            .padding(horizontal = 28.dp)
-                            .fillMaxWidth()
-                            .clip(cardShape)
-                            .background(palette.card)
-                            .border(0.5.dp, palette.hairline, cardShape)
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = "Root access required",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.textPrimary,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Grant root permission in KernelSU / Magisk to read or flash the logo partition and boot animations.",
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp,
-                            color = palette.textSecondary,
-                            textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.height(20.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .background(palette.elevated)
-                                    .border(0.5.dp, palette.hairline, RoundedCornerShape(percent = 50))
-                                    .clickable { (context as? Activity)?.finishAffinity() },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "Exit",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.textPrimary,
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .background(palette.ink)
-                                    .clickable { viewModel.refresh(fast = false) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = "Retry",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.onInk,
-                                )
-                            }
-                        }
-                    }
-                }
+            }
+            // Stays composed while it animates out.
+            if (rootMissing || rootGateOnScreen) {
+                RootRequiredPopup(
+                    progress = { rootGate.value },
+                    onExit = { (context as? Activity)?.finishAffinity() },
+                    onRetry = { viewModel.refresh(fast = false) },
+                )
+            }
             }
             }
         }
     } }
 }
 
-/** Plain holder so + bounds updates never trigger recomposition. */
-private class BoundsHolder {
-    var rect: Rect = Rect.Zero
+/** Blocking "root access required" card: solid, over the same dim as a sheet. */
+@Composable
+private fun RootRequiredPopup(progress: () -> Float, onExit: () -> Unit, onRetry: () -> Unit) {
+    val palette = LocalAppPalette.current
+    val dimming = MiuixTheme.colorScheme.windowDimming
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind { drawRect(dimming, alpha = progress().coerceIn(0f, 1f)) }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        val cardShape = RoundedCornerShape(26.dp)
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 28.dp)
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val p = progress().coerceIn(0f, 1f)
+                    alpha = p
+                    scaleX = 0.94f + 0.06f * p
+                    scaleY = scaleX
+                }
+                .clip(cardShape)
+                .background(palette.card)
+                .border(0.5.dp, palette.hairline, cardShape)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Root access required",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.textPrimary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Grant root permission in KernelSU / Magisk to read or flash the logo partition and boot animations.",
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = palette.textSecondary,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(palette.elevated)
+                        .border(0.5.dp, palette.hairline, RoundedCornerShape(percent = 50))
+                        .clickable(onClick = onExit),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Exit",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(palette.ink)
+                        .clickable(onClick = onRetry),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "Retry",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.onInk,
+                    )
+                }
+            }
+        }
+    }
 }

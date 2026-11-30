@@ -19,18 +19,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.ArrowOutward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,18 +40,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sweetlogostudio.app.BuildConfig
 import dev.sweetlogostudio.app.R
 import dev.sweetlogostudio.app.ui.component.kit.AppSheet
-import dev.sweetlogostudio.app.ui.component.kit.AppSurface
+import dev.sweetlogostudio.app.ui.component.kit.AppRowMetrics
 import dev.sweetlogostudio.app.ui.component.kit.LargeTitleScaffold
 import dev.sweetlogostudio.app.ui.motion.iosEaseInOut
 import dev.sweetlogostudio.app.ui.theme.AppDimens
@@ -59,7 +62,6 @@ import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
 
 private data class CreditPerson(
     val displayName: String,
-    val shortName: String,
     val role: String,
     val telegram: String,
     val github: String,
@@ -69,15 +71,13 @@ private data class CreditPerson(
 private val CreditPeople = listOf(
     CreditPerson(
         displayName = "Starlight",
-        shortName = "Starlight",
-        role = "Original idea & KernelSU module creator",
+        role = "Original idea & KernelSU module",
         telegram = "starlightmii",
         github = "Starlightmii",
         avatarRes = R.drawable.avatar_starlightmii,
     ),
     CreditPerson(
         displayName = "Behruz Erkinov",
-        shortName = "Behruz",
         role = "Android app & custom UI",
         telegram = "erkinovbehruz",
         github = "behruzerkinov",
@@ -87,200 +87,174 @@ private val CreditPeople = listOf(
 
 private val References = listOf(
     "BakaSU" to "Baka-SU/BakaSU",
-    "AndroidLiquidGlass" to "Kyant0/AndroidLiquidGlass",
-    "Miuix Blur" to "compose-miuix-ui/miuix",
+    "Miuix" to "compose-miuix-ui/miuix",
     "libsu" to "topjohnwu/libsu",
 )
 
-/** Credits page: Starlight first, then Behruz, with iOS dual-button bottom bar & blurred person popups. */
+/** Credits page: the project, its two creators (each row opens a person sheet) and references. */
 @Composable
 fun CreditsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val palette = LocalAppPalette.current
     var selectedPerson by remember { mutableStateOf<CreditPerson?>(null) }
+    // Keep the last person while the sheet animates out so it doesn't blank mid-dismiss.
+    var shownPerson by remember { mutableStateOf(CreditPeople[0]) }
+    selectedPerson?.let { shownPerson = it }
 
     Box(Modifier.fillMaxSize()) {
-        LargeTitleScaffold(title = "Credits", onBack = onBack, bottomPadding = 136.dp) {
-            item(key = "h-project") { GroupHeader("Project") }
-            item(key = "g-project") {
-                GroupCard {
+        LargeTitleScaffold(title = "Credits", onBack = onBack) {
+            GroupHeader("Project")
+            GroupCard {
+                SettingsRow(
+                    icon = Icons.Rounded.AutoAwesome,
+                    title = "Sweet Logo Studio",
+                    subtitle = "Boot logo & animation studio",
+                    trailing = { ValueTrailing(BuildConfig.VERSION_NAME) },
+                )
+            }
+            GroupFooter("For Redmi Note 10 Pro and Pro Max (sweet / sweetin).")
+
+            GroupHeader("Creators")
+            GroupCard {
+                CreditPeople.forEachIndexed { i, person ->
+                    if (i > 0) RowSeparator()
                     SettingsRow(
-                        icon = Icons.Rounded.AutoAwesome,
-                        title = "Sweet Logo Studio",
-                        subtitle = "Redmi Note 10 Pro / Pro Max (sweet / sweetin) boot logo & animation studio",
-                        trailing = { ValueTrailing(BuildConfig.VERSION_NAME) },
+                        leading = { Avatar(person, AppRowMetrics.LeadingTile) },
+                        title = person.displayName,
+                        subtitle = person.role,
+                        onClick = { selectedPerson = person },
+                        trailing = { ChevronTrailing() },
                     )
                 }
             }
+            GroupFooter(
+                "Huge thanks to Starlight, whose idea and KernelSU module made custom boot logos and " +
+                    "animations possible on the Redmi Note 10 Pro. Behruz built this app on that work.",
+            )
 
-            item(key = "h-special") { GroupHeader("Special Thanks & Creators") }
-            item(key = "g-story") {
-                GroupCard {
-                    Column(Modifier.padding(AppDimens.CardPadding)) {
-                        Text(
-                            text = "Built on Starlight's original idea",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textPrimary,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Huge thanks to Starlight (@starlightmii), whose original idea and KernelSU module made Redmi Note 10 Pro logo and boot animation customization possible. Inspired by his work and GitHub repository, Behruz Erkinov (@erkinovbehruz) built this standalone native Android app with a custom-crafted UI.",
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = palette.textSecondary,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-            }
-            item(key = "g-special") {
-                GroupCard {
-                    CreditPeople.forEachIndexed { i, person ->
-                        if (i > 0) RowSeparator()
-                        SettingsRow(
-                            leading = {
-                                Image(
-                                    painter = painterResource(person.avatarRes),
-                                    contentDescription = person.displayName,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .border(AppDimens.Hairline, palette.hairline, CircleShape),
-                                )
-                            },
-                            title = person.displayName,
-                            subtitle = "@${person.telegram} · github.com/${person.github}",
-                            onClick = { selectedPerson = person },
-                            trailing = { ChevronTrailing() },
-                        )
-                    }
-                }
-            }
-
-            item(key = "h-refs") { GroupHeader("Reference inspiration") }
-            item(key = "g-refs") {
-                GroupCard {
-                    References.forEachIndexed { i, (name, repo) ->
-                        if (i > 0) RowSeparator()
-                        SettingsRow(
-                            icon = Icons.Rounded.Link,
-                            title = name,
-                            subtitle = repo,
-                            onClick = { openUrl(context, "https://github.com/$repo") },
-                            trailing = { ChevronTrailing() },
-                        )
-                    }
+            GroupHeader("References")
+            GroupCard {
+                References.forEachIndexed { i, (name, repo) ->
+                    if (i > 0) RowSeparator()
+                    SettingsRow(
+                        icon = Icons.Rounded.Link,
+                        title = name,
+                        subtitle = repo,
+                        onClick = { openUrl(context, "https://github.com/$repo") },
+                        // Leaves the app, so an outward arrow rather than a push chevron.
+                        trailing = {
+                            Icon(
+                                Icons.Rounded.ArrowOutward,
+                                contentDescription = null,
+                                tint = palette.textSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                    )
                 }
             }
         }
 
-        // Dedicated iOS-style two-button bottom bar (Pool reference style)
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = AppDimens.PageMargin, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            CreditDualButton(
-                label = CreditPeople[0].shortName,
-                primary = true,
-                onClick = { selectedPerson = CreditPeople[0] },
-                modifier = Modifier.weight(1f),
-            )
-            CreditDualButton(
-                label = CreditPeople[1].shortName,
-                primary = false,
-                onClick = { selectedPerson = CreditPeople[1] },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // Blurred popup for the selected person with Telegram & GitHub big dual buttons
         AppSheet(
             visible = selectedPerson != null,
             onDismiss = { selectedPerson = null },
         ) {
-            selectedPerson?.let { person ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(
-                        painter = painterResource(person.avatarRes),
-                        contentDescription = person.displayName,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(76.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, palette.hairline, CircleShape),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = person.displayName,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = person.role,
-                        fontSize = 13.sp,
-                        color = palette.textSecondary,
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        CreditDualButton(
-                            label = "Telegram",
-                            primary = true,
-                            icon = {
-                                Icon(
-                                    Icons.Rounded.Send,
-                                    contentDescription = null,
-                                    tint = palette.onInk,
-                                    modifier = Modifier.size(17.dp),
-                                )
-                            },
-                            onClick = { openUrl(context, "https://t.me/${person.telegram}") },
-                            modifier = Modifier.weight(1f),
-                        )
-                        CreditDualButton(
-                            label = "GitHub",
-                            primary = false,
-                            icon = {
-                                Icon(
-                                    Icons.Rounded.Code,
-                                    contentDescription = null,
-                                    tint = palette.textPrimary,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            },
-                            onClick = { openUrl(context, "https://github.com/${person.github}") },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                }
-            }
+            PersonContent(
+                person = shownPerson,
+                onTelegram = { openUrl(context, "https://t.me/${shownPerson.telegram}") },
+                onGitHub = { openUrl(context, "https://github.com/${shownPerson.github}") },
+            )
         }
     }
 }
 
+/** Small grey explanatory text under an inset-grouped card, aligned with the section headers. */
+@Composable
+internal fun GroupFooter(text: String) {
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        color = LocalAppPalette.current.textSecondary,
+        modifier = Modifier.padding(horizontal = AppDimens.PageMargin + AppDimens.CardPadding).padding(top = 6.dp),
+    )
+}
+
+@Composable
+private fun Avatar(person: CreditPerson, size: Dp) {
+    Image(
+        painter = painterResource(person.avatarRes),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .border(AppDimens.Hairline, LocalAppPalette.current.hairline, CircleShape),
+    )
+}
+
+@Composable
+private fun PersonContent(person: CreditPerson, onTelegram: () -> Unit, onGitHub: () -> Unit) {
+    val palette = LocalAppPalette.current
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = AppDimens.PageMargin, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Avatar(person, 76.dp)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = person.displayName,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.textPrimary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = person.role,
+            fontSize = 15.sp,
+            color = palette.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "@${person.telegram} · ${person.github}",
+            fontSize = 13.sp,
+            color = palette.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(20.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.CardGap),
+        ) {
+            CreditDualButton(
+                label = "Telegram",
+                primary = true,
+                icon = Icons.AutoMirrored.Rounded.Send,
+                onClick = onTelegram,
+                modifier = Modifier.weight(1f),
+            )
+            CreditDualButton(
+                label = "GitHub",
+                primary = false,
+                icon = Icons.Rounded.Code,
+                onClick = onGitHub,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** Solid pill button: ink when [primary], otherwise the elevated grey. */
 @Composable
 private fun CreditDualButton(
     label: String,
     primary: Boolean,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalAppPalette.current
     val interaction = remember { MutableInteractionSource() }
@@ -290,62 +264,29 @@ private fun CreditDualButton(
         animationSpec = iosEaseInOut(150),
         label = "credit-btn-scale",
     )
-    val shape = RoundedCornerShape(percent = 50)
-    if (primary) {
-        Box(
-            modifier = modifier
-                .height(52.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clip(shape)
-                .background(palette.ink)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (icon != null) icon()
-                Text(
-                    text = label,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.onInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    val content = if (primary) palette.onInk else palette.textPrimary
+    Row(
+        modifier = modifier
+            .height(AppDimens.PrimaryButtonHeight)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
             }
-        }
-    } else {
-        AppSurface(
-            shape = shape,
-            modifier = modifier
-                .height(52.dp)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
-        ) {
-            Row(
-                modifier = Modifier.align(Alignment.Center),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (icon != null) icon()
-                Text(
-                    text = label,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (primary) palette.ink else palette.elevated)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+        Text(
+            text = label,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

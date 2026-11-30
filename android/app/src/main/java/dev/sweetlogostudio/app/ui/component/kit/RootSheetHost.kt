@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.delay
@@ -45,15 +46,18 @@ class RootSheetsState : RootSheets {
 
     @Composable
     fun Host() {
-        for ((key, slot) in slots.entries.toList()) {
-            AppSheet(visible = slot.visible, onDismiss = { dismiss(key) }) {
-                slot.content(this) { dismiss(key) }
-            }
-            if (!slot.visible) {
-                // Drop the slot once the exit animation has played.
-                LaunchedEffect(key, slot) {
-                    delay(500)
-                    if (slots[key] === slot) slots.remove(key)
+        for ((slotKey, slot) in slots.entries.toList()) {
+            // Keyed: removing one sheet must not hand its state (and place in the stack) to another.
+            key(slotKey) {
+                AppSheet(visible = slot.visible, onDismiss = { dismiss(slotKey) }) {
+                    slot.content(this) { dismiss(slotKey) }
+                }
+                if (!slot.visible) {
+                    // Drop the slot once the exit animation has played.
+                    LaunchedEffect(slot) {
+                        delay(500)
+                        if (slots[slotKey] === slot) slots.remove(slotKey)
+                    }
                 }
             }
         }

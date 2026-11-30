@@ -13,8 +13,8 @@ android {
         applicationId = "dev.sweetlogostudio.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.0.7"
+        versionCode = 8
+        versionName = "0.0.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -60,7 +60,6 @@ android {
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
@@ -71,9 +70,8 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.documentfile)
-    implementation(libs.material)
+    implementation(libs.miuix.ui.android)
     implementation(libs.miuix.blur.android)
-    implementation(libs.capsule)
     implementation(libs.libsu.core)
     implementation(libs.libsu.io)
     implementation(libs.kotlinx.coroutines.android)

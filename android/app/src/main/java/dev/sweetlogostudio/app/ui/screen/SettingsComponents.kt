@@ -3,43 +3,29 @@ package dev.sweetlogostudio.app.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sweetlogostudio.app.ui.component.kit.AppRow
 import dev.sweetlogostudio.app.ui.component.kit.AppRowMetrics
+import dev.sweetlogostudio.app.ui.component.kit.PillTabs
 import dev.sweetlogostudio.app.ui.theme.AppDimens
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
 
@@ -161,7 +147,31 @@ internal fun ValueTrailing(value: String) {
     Text(value, fontSize = 16.sp, color = LocalAppPalette.current.textSecondary, maxLines = 1)
 }
 
-/** iOS segmented control; the selected segment is an ink-filled pill (ink / on-ink text). */
+@Composable
+internal fun ActionPillTrailing(
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val palette = LocalAppPalette.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.elevated)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            color = palette.ink,
+        )
+    }
+}
+
+/** Value-typed [PillTabs] for use inside a [GroupCard]. */
 @Composable
 internal fun <T> SegmentedControl(
     options: List<Pair<T, String>>,
@@ -169,36 +179,11 @@ internal fun <T> SegmentedControl(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalAppPalette.current
-    val outer = RoundedCornerShape(10.dp)
-    Row(
-        modifier
-            .clip(outer)
-            .background(palette.elevated)
-            .padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        options.forEach { (value, label) ->
-            val isSelected = value == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isSelected) palette.ink else Color.Transparent)
-                    .clickable(role = Role.RadioButton) { onSelect(value) }
-                    .semantics { this.selected = isSelected; contentDescription = label },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (isSelected) palette.onInk else palette.textPrimary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    PillTabs(
+        labels = options.map { it.second },
+        selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0),
+        onSelect = { onSelect(options[it].first) },
+        modifier = modifier,
+        containerColor = LocalAppPalette.current.elevated,
+    )
 }

@@ -2,24 +2,20 @@
 agp = "9.4.1"
 kotlin = "2.4.20"
 compose-bom = "2026.09.00"
-compose-material3 = "1.5.0-alpha29"
 activity-compose = "1.13.0"
 lifecycle = "2.11.0"
 core-splashscreen = "1.2.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.11.0"
-miuix-blur = "0.9.4"
+miuix = "0.9.4"
 junit = "4.13.2"
-capsule = "2.1.3"
 libsu = "6.0.0"
 datastore = "1.2.1"
 documentfile = "1.1.0"
-materialComponents = "1.14.0"
 apng4android = "3.0.5"
 
 [libraries]
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
-androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "compose-material3" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
@@ -30,10 +26,9 @@ androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-
 androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "core-splashscreen" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
-material = { module = "com.google.android.material:material", version.ref = "materialComponents" }
-miuix-blur-android = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuix-blur" }
+miuix-ui-android = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
+miuix-blur-android = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuix" }
 junit = { module = "junit:junit", version.ref = "junit" }
-capsule = { module = "io.github.kyant0:capsule", version.ref = "capsule" }
 libsu-core = { module = "com.github.topjohnwu.libsu:core", version.ref = "libsu" }
 libsu-io = { module = "com.github.topjohnwu.libsu:io", version.ref = "libsu" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }

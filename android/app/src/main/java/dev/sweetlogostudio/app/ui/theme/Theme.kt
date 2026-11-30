@@ -7,13 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -21,17 +16,16 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import top.yukonga.miuix.kmp.blur.Backdrop
-
-/** Shared [Backdrop] captured by the root screen container for Liquid Glass blur surfaces. */
-val LocalBlurBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+import dev.sweetlogostudio.app.ui.component.kit.IosOverscrollFactory
+import top.yukonga.miuix.kmp.theme.LocalContentColor
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.TextStyles
+import top.yukonga.miuix.kmp.theme.defaultTextStyles
 
 /** Back-compat accessor for old call sites; resolves from the active [AppPalette]. */
 object AppColors {
@@ -48,55 +42,40 @@ val LocalFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Default 
 /** Ubuntu Mono font family for terminal and log UIs. */
 val LocalMonoFontFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
 
-private fun typographyFor(family: FontFamily) = Typography(
-    displayLarge = TextStyle(fontFamily = family, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 41.sp, fontFeatureSettings = "tnum"),
-    displayMedium = TextStyle(fontFamily = family, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineHeight = 34.sp, fontFeatureSettings = "tnum"),
-    displaySmall = TextStyle(fontFamily = family, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp, lineHeight = 30.sp, fontFeatureSettings = "tnum"),
-    headlineLarge = TextStyle(fontFamily = family, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 41.sp, fontFeatureSettings = "tnum"),
-    headlineMedium = TextStyle(fontFamily = family, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 25.sp, fontFeatureSettings = "tnum"),
-    headlineSmall = TextStyle(fontFamily = family, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.15).sp, lineHeight = 24.sp, fontFeatureSettings = "tnum"),
-    titleLarge = TextStyle(fontFamily = family, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp, lineHeight = 25.sp, fontFeatureSettings = "tnum"),
-    titleMedium = TextStyle(fontFamily = family, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
-    titleSmall = TextStyle(fontFamily = family, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
-    bodyLarge = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
-    bodyMedium = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
-    bodySmall = TextStyle(fontFamily = family, fontSize = 13.sp, fontWeight = FontWeight.Normal, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
-    labelLarge = TextStyle(fontFamily = family, fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
-    labelMedium = TextStyle(fontFamily = family, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
-    labelSmall = TextStyle(fontFamily = family, fontSize = 13.sp, fontWeight = FontWeight.Medium, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
-)
+private fun TextStyles.with(family: FontFamily): TextStyles {
+    fun TextStyle.f() = copy(fontFamily = family, fontFeatureSettings = "tnum")
+    return copy(
+        main = main.f(), paragraph = paragraph.f(), body1 = body1.f(), body2 = body2.f(),
+        button = button.f(), footnote1 = footnote1.f(), footnote2 = footnote2.f(),
+        headline1 = headline1.f(), headline2 = headline2.f(), subtitle = subtitle.f(),
+        title1 = title1.f(), title2 = title2.f(), title3 = title3.f(), title4 = title4.f(),
+    )
+}
 
-private val AppShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(22.dp),
-    large = RoundedCornerShape(28.dp),
-)
-
-/** iOS + Structured/Polarsteps design-system theme; Inter UI font, no dynamic colour. */
+/** Miuix theme carrying the iOS monochrome palette and the Inter UI font. */
 @Composable
 fun SweetTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     val palette = if (darkTheme) DarkPalette else LightPalette
-    val fontFamily = InterFontFamily
-    val typography = remember(fontFamily) { typographyFor(fontFamily) }
+    val assets = LocalContext.current.assets
+    val fontFamily = remember(assets) { interFontFamily(assets) }
+    val monoFontFamily = remember(assets) { ubuntuMonoFontFamily(assets) }
+    val textStyles = remember(fontFamily) { defaultTextStyles().with(fontFamily) }
+    val colors = remember(darkTheme) { miuixColorsOf(palette, darkTheme) }
     SystemBarAppearanceEffect(darkTheme = darkTheme, windowBackground = palette.page)
     CompositionLocalProvider(
         LocalAppPalette provides palette,
         LocalFontFamily provides fontFamily,
-        LocalMonoFontFamily provides UbuntuMonoFontFamily,
+        LocalMonoFontFamily provides monoFontFamily,
     ) {
-        MaterialTheme(
-            colorScheme = materialSchemeOf(palette, darkTheme),
-            typography = typography,
-            shapes = AppShapes,
-        ) {
-            ProvideTextStyle(
-                value = LocalTextStyle.current.copy(
-                    fontFamily = fontFamily,
-                    fontFeatureSettings = "tnum",
-                ),
+        MiuixTheme(colors = colors, textStyles = textStyles) {
+            // Replaces the overscroll factory MiuixTheme just provided: one effect for every
+            // scrollable in the app, so two rubber bands can never stack.
+            CompositionLocalProvider(
+                LocalContentColor provides palette.textPrimary,
+                LocalOverscrollFactory provides IosOverscrollFactory,
                 content = content,
             )
         }

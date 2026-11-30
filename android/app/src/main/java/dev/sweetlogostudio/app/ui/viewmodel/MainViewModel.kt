@@ -31,7 +31,13 @@ import dev.sweetlogostudio.app.data.model.StepItem
 import dev.sweetlogostudio.app.data.model.StepStatus
 import dev.sweetlogostudio.app.data.model.StudioEditorState
 import dev.sweetlogostudio.app.data.prefs.AppSettingsStore
+import dev.sweetlogostudio.app.data.update.ReleaseCatalogItem
+import dev.sweetlogostudio.app.data.update.UpdateCatalog
+import dev.sweetlogostudio.app.data.update.UpdateManager
+import dev.sweetlogostudio.app.data.update.UpdateState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -54,6 +60,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
     private val settingsStore = AppSettingsStore(appContext)
     private val rootEngine = RootEngine(appContext)
+    val updateManager = UpdateManager(appContext)
+    val updateState: StateFlow<UpdateState> = updateManager.updateState
+    val updateCatalog: StateFlow<UpdateCatalog> = updateManager.updateCatalog
+
+    fun checkForUpdates(silent: Boolean = false) = updateManager.checkForUpdates(silent)
+    fun startUpdateDownload(item: ReleaseCatalogItem) = updateManager.startDownload(item)
+    fun pauseUpdateDownload() = updateManager.pauseDownload()
+    fun installUpdate(file: File) = updateManager.installUpdate(file)
 
     private val _appSettings = MutableStateFlow(AppSettings())
     val appSettings: StateFlow<AppSettings> = _appSettings.asStateFlow()
@@ -891,6 +905,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ------------------------------------------------------------------ photo editor
+
+    /**
+     * Saves an edited picture as a new library logo through the same library-save call Studio uses,
+     * and nothing else: no apply, no boot animation, no Studio state. The source entry is not
+     * touched. [render] runs off the main thread and hands over a bitmap that is recycled here.
+     * The result is true once the logo is in the library.
+     */
+    fun saveEditedLogo(name: String, sourceFile: String, render: () -> Bitmap): Deferred<Boolean> =
+        viewModelScope.async {
+            showPill("Saving a new logo…", PillKind.Busy, 60_000L)
+            var picture: Bitmap? = null
+            try {
+                val rendered = withContext(Dispatchers.Default) { render() }
+                picture = rendered
+                val result = rootEngine.saveCustomLogo(
+                    composited1080x2400 = rendered,
+                    name = name,
+                    source = "image",
+                    sourceFile = sourceFile,
+                    frameTime = ""
+                )
+                refreshInternal(fast = true, silentErrors = true)
+                showPill(
+                    if (result.duplicate) "Already in your library" else "Saved as a new logo. Not applied.",
+                    PillKind.Success,
+                    4000L
+                )
+                true
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                showPill("Not saved: ${t.message}", PillKind.Error, 6000L)
+                false
+            } finally {
+                picture?.recycle()
+            }
+        }
+
     // ------------------------------------------------------------------ import
 
     fun scanImportFolder() {
@@ -1035,19 +1088,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     // ------------------------------------------------------------------ theme settings
 
-    fun setLiquidGlass(on: Boolean) {
-        _appSettings.update { it.copy(liquidGlass = on) }
-        viewModelScope.launch { settingsStore.update { it.copy(liquidGlass = on) } }
-    }
-
     fun setThemeMode(mode: ThemeMode) {
         _appSettings.update { it.copy(themeMode = mode) }
         viewModelScope.launch { settingsStore.update { it.copy(themeMode = mode) } }
     }
 
-    fun setNativeBlur(on: Boolean) {
-        _appSettings.update { it.copy(nativeBlur = on) }
-        viewModelScope.launch { settingsStore.update { it.copy(nativeBlur = on) } }
+    fun setBlurEffects(on: Boolean) {
+        _appSettings.update { it.copy(blurEffects = on) }
+        viewModelScope.launch { settingsStore.update { it.copy(blurEffects = on) } }
     }
 
     // ------------------------------------------------------------------ helpers

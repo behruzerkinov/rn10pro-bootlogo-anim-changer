@@ -2,23 +2,18 @@ package dev.sweetlogostudio.app.ui.screen
 
 import android.graphics.Bitmap
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -148,67 +142,9 @@ internal fun AnimShowcase(
     }
 }
 
-/** 32 dp status chip; cross-fades its fill and label when [active] flips. */
-@Composable
-internal fun StatusChip(title: String, active: Boolean, modifier: Modifier = Modifier) {
-    val palette = LocalAppPalette.current
-    val fill by animateColorAsState(if (active) palette.ink else palette.card, tween(200), label = "chip-fill")
-    val chipShape = RoundedCornerShape(percent = 50)
-    Box(
-        modifier
-            .height(AppDimens.ChipHeight)
-            .clip(chipShape)
-            .background(fill)
-            .border(AppDimens.Hairline, palette.hairline, chipShape)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Crossfade(targetState = active, animationSpec = tween(200), label = "chip-label") { on ->
-            Text(
-                text = "$title · ${if (on) "Active" else "Not active"}",
-                fontSize = 13.sp,
-                color = if (on) palette.onInk else palette.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** Full-width pill button, single line. [primary] fills with ink; otherwise the elevated grey. */
-@Composable
-internal fun PillButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    primary: Boolean = false,
-    destructive: Boolean = false,
-) {
-    val palette = LocalAppPalette.current
-    val shape = RoundedCornerShape(percent = 50)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(AppDimens.PrimaryButtonHeight)
-            .clip(shape)
-            .background(if (primary) palette.ink else palette.elevated)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            color = when {
-                primary -> palette.onInk
-                destructive -> palette.destructive
-                else -> palette.textPrimary
-            },
-            maxLines = 1,
-        )
-    }
+/** "Built-in · file.png", or just the label when no source file is recorded. */
+internal fun sourceLine(logo: LogoEntry?): String = when {
+    logo == null -> "No logo"
+    logo.sourceFile.isBlank() -> logo.sourceLabel
+    else -> "${logo.sourceLabel} · ${logo.sourceFile}"
 }

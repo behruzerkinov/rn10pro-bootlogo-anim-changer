@@ -5,15 +5,18 @@ import androidx.compose.runtime.saveable.listSaver
 import dev.sweetlogostudio.app.data.model.MainTab
 
 sealed interface Route {
-    data object LogoLibrary : Route
-    data object AnimLibrary : Route
-    data class LogoPreview(val id: String) : Route
-    data class AnimPreview(val id: String) : Route
     data class Compare(val id: String) : Route
     data object Studio : Route
     data object BackupRestore : Route
     data object Credits : Route
+    data class Edit(val id: String) : Route
 }
+
+/**
+ * An editing page owns every drag on it: no swipe-back, and it fades in over a still page instead
+ * of sliding. It handles system back itself.
+ */
+val Route.isModalEditor: Boolean get() = this is Route.Edit
 
 data class NavState(
     val tab: MainTab = MainTab.Home,
@@ -31,35 +34,23 @@ fun NavState.push(route: Route): NavState =
 fun NavState.pop(): NavState =
     if (stack.isEmpty()) this else copy(stack = stack.dropLast(1))
 
-fun plusTargetFor(tab: MainTab): Route? = when (tab) {
-    MainTab.Logo -> Route.LogoLibrary
-    MainTab.Animation -> Route.AnimLibrary
-    else -> null
-}
-
 private fun Route.encode(): String = when (this) {
-    Route.LogoLibrary -> "LogoLibrary:"
-    Route.AnimLibrary -> "AnimLibrary:"
-    is Route.LogoPreview -> "LogoPreview:$id"
-    is Route.AnimPreview -> "AnimPreview:$id"
     is Route.Compare -> "Compare:$id"
     Route.Studio -> "Studio:"
     Route.BackupRestore -> "BackupRestore:"
     Route.Credits -> "Credits:"
+    is Route.Edit -> "Edit:$id"
 }
 
 private fun decodeRoute(s: String): Route? {
     val kind = s.substringBefore(':')
     val id = s.substringAfter(':', "")
     return when (kind) {
-        "LogoLibrary" -> Route.LogoLibrary
-        "AnimLibrary" -> Route.AnimLibrary
-        "LogoPreview" -> Route.LogoPreview(id)
-        "AnimPreview" -> Route.AnimPreview(id)
         "Compare" -> Route.Compare(id)
         "Studio" -> Route.Studio
         "BackupRestore" -> Route.BackupRestore
         "Credits" -> Route.Credits
+        "Edit" -> Route.Edit(id)
         else -> null
     }
 }

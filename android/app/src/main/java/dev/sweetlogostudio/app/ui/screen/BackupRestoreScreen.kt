@@ -14,9 +14,8 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.RestoreFromTrash
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,7 +50,7 @@ private enum class RecoveryAction(
 ) {
     RestoreLogo(
         "Restore original logo",
-        "Flash the stock backup back to the logo partition",
+        "Flash your stock logo backup",
         Icons.Rounded.Restore,
         "Restore original logo?",
         "Restore",
@@ -59,7 +58,7 @@ private enum class RecoveryAction(
     ),
     RestoreAll(
         "Restore stock logo & animation",
-        "Flash the original logo and switch back to the stock boot animation",
+        "Stock logo and stock boot animation",
         Icons.Rounded.RestoreFromTrash,
         "Restore stock logo & animation?",
         "Restore all",
@@ -75,7 +74,7 @@ private enum class RecoveryAction(
     ),
     Reboot(
         "Reboot device",
-        "Restart Android to see the logo and boot animation",
+        "See your new logo and animation",
         Icons.Rounded.PowerSettingsNew,
         "Reboot device now?",
         "Reboot",
@@ -109,45 +108,37 @@ fun BackupRestoreScreen(
     BackdropHost(
         background = {
             LargeTitleScaffold(title = "Backup & Restore", onBack = onBack) {
-                item(key = "h-status") { GroupHeader("Stock backup") }
-                item(key = "g-status") {
-                    GroupCard {
-                        SettingsRow(
-                            icon = Icons.Rounded.Shield,
-                            title = "Status",
-                            trailing = { ValueTrailing(if (deviceInfo.backupOk) "Verified and protected" else "Not found") },
-                        )
-                        if (deviceInfo.backupSha.isNotBlank()) {
-                            RowSeparator()
-                            SettingsRow(
-                                icon = Icons.Rounded.Memory,
-                                title = "SHA-256",
-                                trailing = { ValueTrailing(deviceInfo.backupSha.take(12) + "…") },
-                            )
-                        }
+                GroupHeader("Stock backup")
+                GroupCard {
+                    SettingsRow(
+                        icon = Icons.Rounded.Shield,
+                        title = "Status",
+                        trailing = { ValueTrailing(if (deviceInfo.backupOk) "Verified" else "Not found") },
+                    )
+                    if (deviceInfo.backupSha.isNotBlank()) {
                         RowSeparator()
                         SettingsRow(
-                            icon = Icons.Rounded.Save,
-                            title = "SD backup copy",
-                            subtitle = deviceInfo.backupSdPath,
+                            icon = Icons.Rounded.Memory,
+                            title = "SHA-256",
+                            trailing = { ValueTrailing(deviceInfo.backupSha.take(12) + "…") },
                         )
                     }
                 }
+                // A long path reads as a note, not as a three-line row.
+                GroupFooter("SD backup copy: ${deviceInfo.backupSdPath}")
 
-                item(key = "h-actions") { GroupHeader("Recovery") }
-                item(key = "g-actions") {
-                    GroupCard {
-                        RecoveryAction.entries.forEachIndexed { i, action ->
-                            if (i > 0) RowSeparator()
-                            SettingsRow(
-                                icon = action.icon,
-                                title = action.rowTitle,
-                                subtitle = action.rowSubtitle,
-                                destructive = action.destructive,
-                                onClick = { pending = action },
-                                trailing = { ChevronTrailing() },
-                            )
-                        }
+                GroupHeader("Recovery")
+                GroupCard {
+                    RecoveryAction.entries.forEachIndexed { i, action ->
+                        if (i > 0) RowSeparator()
+                        SettingsRow(
+                            icon = action.icon,
+                            title = action.rowTitle,
+                            subtitle = action.rowSubtitle,
+                            destructive = action.destructive,
+                            onClick = { pending = action },
+                            trailing = { ChevronTrailing() },
+                        )
                     }
                 }
             }

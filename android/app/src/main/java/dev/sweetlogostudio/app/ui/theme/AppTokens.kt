@@ -1,9 +1,11 @@
 package dev.sweetlogostudio.app.ui.theme
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.theme.Colors
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 /** iOS design-system colour tokens (see design/ios-design-system.md). */
 @Immutable
@@ -63,42 +65,42 @@ object AppDimens {
     val PlusButton = 56.dp
 }
 
-/** Maps every Material3 colour role onto the monochrome palette (no tint, no purple). */
-fun materialSchemeOf(p: AppPalette, dark: Boolean): ColorScheme = ColorScheme(
-    primary = p.ink,
-    onPrimary = p.onInk,
-    primaryContainer = p.elevated,
-    onPrimaryContainer = p.textPrimary,
-    inversePrimary = p.onInk,
-    secondary = p.ink,
-    onSecondary = p.onInk,
-    secondaryContainer = p.elevated,
-    onSecondaryContainer = p.textPrimary,
-    tertiary = p.ink,
-    onTertiary = p.onInk,
-    tertiaryContainer = p.elevated,
-    onTertiaryContainer = p.textPrimary,
-    background = p.page,
-    onBackground = p.textPrimary,
-    surface = p.page,
-    onSurface = p.textPrimary,
-    surfaceVariant = p.card,
-    onSurfaceVariant = p.textSecondary,
-    surfaceTint = Color.Transparent,
-    inverseSurface = p.textPrimary,
-    inverseOnSurface = p.page,
-    error = p.destructive,
-    onError = Color.White,
-    errorContainer = p.elevated,
-    onErrorContainer = p.destructive,
-    outline = p.hairline,
-    outlineVariant = p.hairline,
-    scrim = Color.Black,
-    surfaceBright = p.card,
-    surfaceDim = p.page,
-    surfaceContainerLowest = p.page,
-    surfaceContainerLow = p.card,
-    surfaceContainer = p.card,
-    surfaceContainerHigh = p.elevated,
-    surfaceContainerHighest = p.elevated,
-)
+/** Maps the Miuix colour roles onto the monochrome palette (no tint; accent is for links only). */
+fun miuixColorsOf(p: AppPalette, dark: Boolean): Colors =
+    (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = p.ink,
+        onPrimary = p.onInk,
+        primaryVariant = p.ink,
+        onPrimaryVariant = p.onInk,
+        primaryContainer = p.elevated,
+        onPrimaryContainer = p.textPrimary,
+        error = p.destructive,
+        errorContainer = p.elevated,
+        onErrorContainer = p.destructive,
+        secondary = p.elevated,
+        secondaryVariant = p.elevated,
+        onSecondaryVariant = p.textPrimary,
+        secondaryContainer = p.elevated,
+        onSecondaryContainer = p.textSecondary,
+        tertiaryContainer = p.elevated,
+        onTertiaryContainer = p.textPrimary,
+        tertiaryContainerVariant = p.elevated,
+        background = p.page,
+        onBackground = p.textPrimary,
+        onBackgroundVariant = p.textSecondary,
+        surface = p.page,
+        onSurface = p.textPrimary,
+        surfaceVariant = p.card,
+        onSurfaceSecondary = p.textPrimary,
+        onSurfaceVariantSummary = p.textSecondary,
+        onSurfaceVariantActions = p.textSecondary,
+        surfaceContainer = p.card,
+        onSurfaceContainer = p.textPrimary,
+        onSurfaceContainerVariant = p.textSecondary,
+        surfaceContainerHigh = p.elevated,
+        onSurfaceContainerHigh = p.textSecondary,
+        surfaceContainerHighest = p.elevated,
+        onSurfaceContainerHighest = p.textPrimary,
+        outline = p.hairline,
+        dividerLine = p.hairline,
+    )

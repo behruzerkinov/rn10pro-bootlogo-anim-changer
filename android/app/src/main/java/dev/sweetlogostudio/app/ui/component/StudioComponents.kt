@@ -3,11 +3,8 @@ package dev.sweetlogostudio.app.ui.component
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,27 +13,24 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,13 +44,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Smartphone
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,16 +53,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -85,6 +69,16 @@ import androidx.compose.ui.unit.sp
 import dev.sweetlogostudio.app.data.model.DeviceInfo
 import dev.sweetlogostudio.app.data.model.PillKind
 import dev.sweetlogostudio.app.data.model.PillMessage
+import dev.sweetlogostudio.app.ui.component.kit.PillTabs
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.shadow.Shadow
+import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -93,7 +87,7 @@ private val StatusAmber = Color(0xFFFCD34D)
 private val StatusRed = Color(0xFFF28B82)
 
 /**
- * Minimal Structured/iOS-style glass/blur top bar with the bare brush icon and animated screen title.
+ * Clean solid top bar with the bare brush icon and animated screen title (zero text bleed).
  */
 @Composable
 fun StudioTopBar(
@@ -102,50 +96,54 @@ fun StudioTopBar(
     modifier: Modifier = Modifier,
 ) {
     val palette = dev.sweetlogostudio.app.ui.theme.LocalAppPalette.current
-    val shape = RoundedCornerShape(22.dp)
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    dev.sweetlogostudio.app.ui.component.kit.AppSurface(
-        shape = shape,
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .background(palette.page)
+            .padding(top = statusTop),
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .height(dev.sweetlogostudio.app.ui.component.kit.AppHeaderTokens.Height)
+                .padding(horizontal = dev.sweetlogostudio.app.ui.component.kit.AppHeaderTokens.HorizontalPadding),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Brush,
-                contentDescription = "Sweet Logo Studio",
-                tint = palette.ink,
-                modifier = Modifier.size(21.dp),
-            )
-
-            val titleSlideSpec = dev.sweetlogostudio.app.ui.motion.iosEaseInOut<IntOffset>(240)
             val titleFadeSpec = dev.sweetlogostudio.app.ui.motion.iosEaseInOut<Float>(200)
             AnimatedContent(
                 targetState = title,
-                transitionSpec = {
-                    (slideInVertically(titleSlideSpec) { it / 4 } +
-                        fadeIn(titleFadeSpec)) togetherWith
-                        fadeOut(titleFadeSpec)
-                },
+                transitionSpec = { fadeIn(titleFadeSpec) togetherWith fadeOut(titleFadeSpec) },
                 label = "topBarTitle",
+                modifier = Modifier.align(Alignment.CenterStart),
             ) { targetTitle ->
                 Text(
                     text = targetTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
                     color = palette.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+
+            Box(
+                modifier = Modifier
+                    .size(dev.sweetlogostudio.app.ui.component.kit.AppHeaderTokens.ActionSize)
+                    .align(Alignment.CenterEnd),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Brush,
+                    contentDescription = "Sweet Logo Studio",
+                    tint = palette.ink,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
+        HorizontalDivider(thickness = dev.sweetlogostudio.app.ui.theme.AppDimens.Hairline, color = palette.hairline)
     }
 }
 
@@ -205,228 +203,74 @@ fun PhoneFramePreview(
         }
 
         if (!badgeText.isNullOrBlank()) {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xD90C1610),
-                border = BorderStroke(0.75.dp, StatusGreen.copy(alpha = 0.45f)),
+            Text(
+                text = badgeText,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = StatusGreen,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(6.dp),
-            ) {
-                Text(
-                    text = badgeText,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = StatusGreen,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                )
-            }
+                    .padding(6.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xD90C1610))
+                    .border(0.75.dp, StatusGreen.copy(alpha = 0.45f), CircleShape)
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            )
         }
     }
 }
 
-/**
- * Circular translucent frosted-glass icon button styled for dark AMOLED preview canvases.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Round toggle drawn over the black preview canvas (Miuix icon button). */
 @Composable
-fun GlassIconButton(
+fun CanvasIconButton(
     onClick: () -> Unit,
     icon: ImageVector,
     contentDescription: String,
     active: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.90f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "glassButtonScale",
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (active) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            Color(0xC2171A21)
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "glassButtonBg",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (active) {
-            MaterialTheme.colorScheme.onPrimary
-        } else {
-            Color.White
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "glassButtonFg",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (active) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.9f)
-        } else {
-            Color.White.copy(alpha = 0.20f)
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "glassButtonBorder",
-    )
-
-    Box(
-        modifier = modifier
-            .size(42.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(containerColor, CircleShape)
-            .then(
-                if (!active) {
-                    Modifier.background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.14f),
-                                Color.White.copy(alpha = 0.02f),
-                            ),
-                        ),
-                        CircleShape,
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .border(1.dp, borderColor, CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+        backgroundColor = if (active) Color.White else Color(0xFF1C1C1E),
+        cornerRadius = 21.dp,
+        minHeight = 42.dp,
+        minWidth = 42.dp,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = contentColor,
+            tint = if (active) Color.Black else Color.White,
             modifier = Modifier.size(20.dp),
         )
     }
 }
 
-/**
- * Pill-shaped segmented selector featuring an expressive spring-animated sliding thumb.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Capsule sliding-pill selector (see [PillTabs]); sits on a card, hence the elevated track. */
 @Composable
-fun SlidingSegmentedBar(
+fun SegmentedBar(
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
 ) {
     if (options.isEmpty()) return
-
     val safeIndex = selectedIndex.coerceIn(0, options.lastIndex)
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .alpha(if (enabled) 1f else 0.48f),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(
-            width = 0.8.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
-        ),
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(4.dp),
-        ) {
-            val segmentWidth = maxWidth / options.size
-            val thumbOffset by animateDpAsState(
-                targetValue = segmentWidth * safeIndex,
-                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                label = "segmentThumbOffset",
-            )
-
-            // Animated sliding pill thumb
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(thumbOffset.roundToPx(), 0) }
-                    .width(segmentWidth)
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                    .border(
-                        width = 0.75.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                        shape = CircleShape,
-                    ),
-            )
-
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                options.forEachIndexed { index, label ->
-                    val isSelected = index == safeIndex
-                    val textColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                        label = "segmentTextColor",
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .clickable(
-                                enabled = enabled,
-                                role = Role.Tab,
-                                onClick = {
-                                    if (index != safeIndex) {
-                                        onSelect(index)
-                                    }
-                                },
-                            )
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = textColor,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    PillTabs(
+        labels = options,
+        selectedIndex = safeIndex,
+        onSelect = { if (it != safeIndex) onSelect(it) },
+        modifier = modifier,
+        containerColor = LocalAppPalette.current.elevated,
+    )
 }
 
 /**
  * Floating top status pill sliding in with expressive spring physics and supporting swipe-up dismissal.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ActivityStatusPill(
     pill: PillMessage?,
@@ -454,21 +298,13 @@ fun ActivityStatusPill(
     ) {
         AnimatedVisibility(
             visible = pill != null,
-            enter = slideInVertically(
-                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-            ) { -it * 2 } +
-                fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                scaleIn(
-                    initialScale = 0.92f,
-                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                ),
-            exit = slideOutVertically(
-                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-            ) { -it * 2 } +
-                fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                scaleOut(targetScale = 0.92f),
+            enter = slideInVertically(animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)) { -it * 2 } +
+                fadeIn(tween(160)) + scaleIn(initialScale = 0.92f),
+            exit = slideOutVertically(animationSpec = tween(220)) { -it * 2 } +
+                fadeOut(tween(160)) + scaleOut(targetScale = 0.92f),
         ) {
             val activePill = latestPill ?: return@AnimatedVisibility
+            val palette = LocalAppPalette.current
             val badgeBg: Color
             val badgeFg: Color
             when (activePill.kind) {
@@ -481,24 +317,16 @@ fun ActivityStatusPill(
                     badgeFg = Color(0xFF2D0505)
                 }
                 PillKind.Busy -> {
-                    badgeBg = MaterialTheme.colorScheme.surfaceContainerHighest
-                    badgeFg = MaterialTheme.colorScheme.primary
+                    badgeBg = palette.elevated
+                    badgeFg = palette.ink
                 }
                 PillKind.Info -> {
-                    badgeBg = MaterialTheme.colorScheme.primary
-                    badgeFg = MaterialTheme.colorScheme.onPrimary
+                    badgeBg = palette.ink
+                    badgeFg = palette.onInk
                 }
             }
 
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 4.dp,
-                shadowElevation = 10.dp,
-                border = BorderStroke(
-                    width = 0.8.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                ),
+            Box(
                 modifier = Modifier
                     .widthIn(max = 440.dp)
                     .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
@@ -525,7 +353,11 @@ fun ActivityStatusPill(
                                 }
                             }
                         },
-                    ),
+                    )
+                    .dropShadow(CircleShape, Shadow(radius = 14.dp, color = Color.Black, alpha = 0.16f))
+                    .clip(CircleShape)
+                    .background(palette.card)
+                    .border(0.5.dp, palette.hairline, CircleShape),
             ) {
                 Row(
                     modifier = Modifier.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
@@ -540,11 +372,7 @@ fun ActivityStatusPill(
                         contentAlignment = Alignment.Center,
                     ) {
                         when (activePill.kind) {
-                            PillKind.Busy -> CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.2.dp,
-                                color = badgeFg,
-                            )
+                            PillKind.Busy -> InfiniteProgressIndicator(color = badgeFg, size = 18.dp)
                             PillKind.Success -> Icon(
                                 imageVector = Icons.Rounded.Check,
                                 contentDescription = null,
@@ -568,9 +396,9 @@ fun ActivityStatusPill(
 
                     Text(
                         text = activePill.text,
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = palette.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )

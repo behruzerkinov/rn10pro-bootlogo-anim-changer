@@ -3,13 +3,11 @@ package dev.sweetlogostudio.app.ui.component.kit
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,19 +16,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
@@ -38,33 +32,28 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import dev.sweetlogostudio.app.ui.component.liquid.lens
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
-import dev.sweetlogostudio.app.ui.theme.LocalSurfaceMode
-import dev.sweetlogostudio.app.ui.theme.SurfaceMode
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.blur.drawBackdrop
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
-private val ThumbSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 520f)
+private val ThumbSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 600f)
 private val PressSpring = spring<Float>(dampingRatio = 1f, stiffness = 900f)
 
 /** If the owner hasn't adopted a released value by then, the thumb returns to `checked`. */
 private const val REJECT_TIMEOUT_MS = 600L
 
+private val TrackWidth = 42.dp
+private val TrackHeight = 24.dp
+private val ThumbSize = 20.dp
+private val ThumbInset = 2.dp
+private const val PRESS_STRETCH = 1.18f
+
 /**
- * Glass mode: iOS 26 liquid-glass switch (51×31 dp, glass thumb stretching ~1.3× while pressed,
- * green track when on). Blur / Solid: Samsung One UI switch (flat track, solid thumb with a thin
- * ring, accent track when on).
+ * Samsung One UI switch: flat pill track (One UI blue when on), plain white thumb that squashes a
+ * little while pressed. (Miuix ships its own Xiaomi-style switch; this app keeps Samsung's.)
  *
  * Stateless: the thumb follows [checked]. Tap toggles, drag moves the thumb and release picks the
  * nearer side; [onCheckedChange] is called only with a different value. If the owner does not apply
@@ -77,26 +66,7 @@ fun AppSwitch(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    val style = if (LocalSurfaceMode.current == SurfaceMode.Glass) SwitchStyle.Ios else SwitchStyle.OneUi
-    SwitchCore(checked, onCheckedChange, enabled, modifier, style)
-}
-
-private enum class SwitchStyle(val trackW: Dp, val trackH: Dp, val thumb: Dp, val inset: Dp, val stretch: Float) {
-    Ios(51.dp, 31.dp, 27.dp, 2.dp, 1.3f),
-    OneUi(46.dp, 26.dp, 20.dp, 3.dp, 1f),
-}
-
-@Composable
-private fun SwitchCore(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean,
-    modifier: Modifier,
-    style: SwitchStyle,
-) {
-    val palette = LocalAppPalette.current
-    val dark = palette.isDark
-    val density = LocalDensity.current
+    val dark = LocalAppPalette.current.isDark
     val scope = rememberCoroutineScope()
     val latestChecked by rememberUpdatedState(checked)
     val latestOnChange by rememberUpdatedState(onCheckedChange)
@@ -116,22 +86,14 @@ private fun SwitchCore(
         }
     }
 
-    val thumbPx = with(density) { style.thumb.toPx() }
-    val insetPx = with(density) { style.inset.toPx() }
-    val travelPx = with(density) { (style.trackW - style.thumb - style.inset * 2).toPx() }
-
-    val onColor = if (style == SwitchStyle.Ios) palette.switchOn else palette.accent
-    val offColor = if (style == SwitchStyle.Ios) palette.elevated else palette.textSecondary.copy(alpha = 0.38f)
-    // States (not delegates): read only inside draw lambdas.
-    val trackColor = animateColorAsState(if (checked) onColor else offColor, label = "switchTrack")
-    val ringColor = animateColorAsState(if (checked) onColor else palette.textSecondary, label = "switchRing")
-
-    val trackBackdrop = rememberLayerBackdrop()
-    val glassThumb = style == SwitchStyle.Ios && isRuntimeShaderSupported()
+    val onTrack = if (dark) Color(0xFF3E91FF) else Color(0xFF387AFF)
+    val offTrack = if (dark) Color(0xFF5A5A5F) else Color(0xFFBEBEC4)
+    // State (not a delegate): read only inside the draw lambda.
+    val trackColor = animateColorAsState(if (checked) onTrack else offTrack, tween(180), label = "switchTrack")
 
     Box(
         modifier
-            .size(style.trackW, style.trackH)
+            .size(TrackWidth, TrackHeight)
             .alpha(if (enabled) 1f else 0.4f)
             .semantics {
                 role = Role.Switch
@@ -142,8 +104,9 @@ private fun SwitchCore(
                     disabled()
                 }
             }
-            .pointerInput(enabled, travelPx) {
+            .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
+                val travelPx = (TrackWidth - ThumbSize - ThumbInset * 2).toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
@@ -167,13 +130,12 @@ private fun SwitchCore(
                                 startPos = position.value
                                 moved = dx
                             }
-                            val v = (startPos + moved / travelPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            val v = (startPos + moved / travelPx).coerceIn(0f, 1f)
                             scope.launch { position.snapTo(v) }
                         }
                         change.consume()
                     }
-                    val wasDragging = dragging
-                    val target = if (wasDragging) position.value > 0.5f else !latestChecked
+                    val target = if (dragging) position.value > 0.5f else !latestChecked
                     dragging = false
                     scope.launch { press.animateTo(0f, PressSpring) }
                     if (released) {
@@ -182,62 +144,16 @@ private fun SwitchCore(
                         scope.launch { position.animateTo(if (latestChecked) 1f else 0f, ThumbSpring) }
                     }
                 }
-            },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        // Track (also the refraction source of the glass thumb).
-        Box(
-            Modifier
-                .size(style.trackW, style.trackH)
-                .then(if (glassThumb) Modifier.layerBackdrop(trackBackdrop) else Modifier)
-                .drawBehind { drawRoundRect(trackColor.value, cornerRadius = CornerRadius(size.height / 2f)) },
-        )
-        // Thumb: width / position are read in the layout phase, press in the draw phase.
-        val thumbModifier = Modifier.layout { measurable, _ ->
-            val w = (thumbPx * lerp(1f, style.stretch, press.value)).roundToInt()
-            val h = thumbPx.roundToInt()
-            val placeable = measurable.measure(Constraints.fixed(w, h))
-            layout(w, h) {
-                val extra = w - thumbPx
-                // The stretched thumb grows toward the centre of the track.
-                val x = insetPx + position.value * (travelPx - extra)
-                placeable.place(x.roundToInt(), 0)
             }
-        }
-        if (style == SwitchStyle.Ios) {
-            Box(
-                thumbModifier
-                    .then(if (dark) Modifier else Modifier.dropShadow(CircleShape, Shadow(radius = 6.dp, color = Color.Black, alpha = 0.12f)))
-                    .then(
-                        if (glassThumb) {
-                            Modifier.drawBackdrop(
-                                backdrop = trackBackdrop,
-                                shape = { CircleShape },
-                                effects = {
-                                    val p = press.value
-                                    lens(
-                                        refractionHeight = 8.dp.toPx() * p,
-                                        refractionAmount = 10.dp.toPx() * p,
-                                        chromaticAberration = 0.4f,
-                                    )
-                                },
-                                onDrawSurface = { drawRect(Color.White.copy(alpha = lerp(1f, 0.22f, press.value))) },
-                            )
-                        } else {
-                            Modifier.background(Color.White, CircleShape)
-                        },
-                    )
-                    .border(0.5.dp, glassRim(palette), CircleShape),
-            )
-        } else {
-            Box(
-                thumbModifier
-                    .background(Color.White, CircleShape)
-                    .drawBehind {
-                        val stroke = 1.5.dp.toPx()
-                        drawCircle(ringColor.value, radius = size.minDimension / 2f - stroke / 2f, style = Stroke(stroke))
-                    },
-            )
-        }
-    }
+            .drawBehind {
+                drawRoundRect(trackColor.value, cornerRadius = CornerRadius(size.height / 2f))
+                val d = ThumbSize.toPx()
+                val inset = ThumbInset.toPx()
+                val travel = size.width - d - inset * 2
+                val w = d * lerp(1f, PRESS_STRETCH, press.value)
+                // The squashed thumb grows toward the centre of the track.
+                val x = inset + position.value.coerceIn(0f, 1f) * (travel - (w - d))
+                drawRoundRect(Color.White, Offset(x, inset), Size(w, d), CornerRadius(d / 2f))
+            },
+    )
 }

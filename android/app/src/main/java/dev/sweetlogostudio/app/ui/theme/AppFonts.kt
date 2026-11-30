@@ -1,12 +1,11 @@
 package dev.sweetlogostudio.app.ui.theme
 
-import androidx.annotation.FontRes
+import android.content.res.AssetManager
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import dev.sweetlogostudio.app.R
 
 private val AllWeights = listOf(
     FontWeight.W100,
@@ -20,12 +19,18 @@ private val AllWeights = listOf(
     FontWeight.W900,
 )
 
+/**
+ * Loaded from assets on purpose: for `Font(resId, variationSettings)` Compose applies the axes with
+ * `Paint.fontVariationSettings`, which on HyperOS returns the regular system font for every weight.
+ * Asset fonts are built with `Typeface.Builder`, which honours them.
+ */
 @OptIn(ExperimentalTextApi::class)
-private fun variableFamily(@FontRes resId: Int): FontFamily =
+private fun variableFamily(assets: AssetManager, path: String): FontFamily =
     FontFamily(
         AllWeights.map { w ->
             Font(
-                resId = resId,
+                path = path,
+                assetManager = assets,
                 weight = w,
                 variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)),
             )
@@ -33,7 +38,8 @@ private fun variableFamily(@FontRes resId: Int): FontFamily =
     )
 
 /** Primary 9-grade Inter UI font family. */
-val InterFontFamily: FontFamily by lazy { variableFamily(R.font.inter) }
+fun interFontFamily(assets: AssetManager): FontFamily = variableFamily(assets, "fonts/inter.ttf")
 
 /** Monospace Ubuntu Mono font family for terminal and log UIs. */
-val UbuntuMonoFontFamily: FontFamily by lazy { variableFamily(R.font.ubuntu_mono) }
+fun ubuntuMonoFontFamily(assets: AssetManager): FontFamily =
+    variableFamily(assets, "fonts/ubuntu_mono.ttf")

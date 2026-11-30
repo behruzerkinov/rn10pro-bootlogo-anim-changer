@@ -45,8 +45,8 @@ enum class PillKind {
 
 @Immutable
 data class AppSettings(
-    val liquidGlass: Boolean = true,
-    val nativeBlur: Boolean = true,
+    /** Miuix blur behind floating chrome; off = opaque surfaces. */
+    val blurEffects: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.System,
 )
 

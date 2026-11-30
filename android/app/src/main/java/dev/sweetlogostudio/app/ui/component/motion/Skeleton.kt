@@ -1,5 +1,7 @@
 package dev.sweetlogostudio.app.ui.component.motion
 
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.ExperimentalTransitionApi
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -143,6 +145,7 @@ fun Skeleton(
  * Shows [skeleton] while [value] is null and cross-fades (200 ms) to [content] once it arrives.
  * Later value updates swap in place without another fade.
  */
+@OptIn(ExperimentalTransitionApi::class, ExperimentalAnimationApi::class)
 @Composable
 fun <T> SkeletonCrossfade(
     value: T?,
