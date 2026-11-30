@@ -14,6 +14,10 @@ import dev.sweetlogostudio.app.core.codec.BootAnimBuilder
 import dev.sweetlogostudio.app.core.codec.LogoFormat
 import dev.sweetlogostudio.app.core.root.RootEngine
 import dev.sweetlogostudio.app.core.root.RootSnapshot
+import dev.sweetlogostudio.app.data.audio.AudioPlayerController
+import dev.sweetlogostudio.app.data.audio.PlaybackState
+import dev.sweetlogostudio.app.data.audio.SoundItem
+import dev.sweetlogostudio.app.data.audio.SoundRepository
 import dev.sweetlogostudio.app.data.model.AnimEndMode
 import dev.sweetlogostudio.app.data.model.ApplyProgress
 import dev.sweetlogostudio.app.data.model.BootAnimEntry
@@ -64,10 +68,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val updateState: StateFlow<UpdateState> = updateManager.updateState
     val updateCatalog: StateFlow<UpdateCatalog> = updateManager.updateCatalog
 
+    val soundRepository = SoundRepository(appContext, rootEngine)
+    val audioPlayer = AudioPlayerController(appContext, viewModelScope)
+
+    val sounds: StateFlow<List<SoundItem>> = soundRepository.sounds
+    val activeSoundId: StateFlow<String?> = soundRepository.activeSoundId
+    val playbackState: StateFlow<PlaybackState> = audioPlayer.playbackState
+
     fun checkForUpdates(silent: Boolean = false) = updateManager.checkForUpdates(silent)
     fun startUpdateDownload(item: ReleaseCatalogItem) = updateManager.startDownload(item)
     fun pauseUpdateDownload() = updateManager.pauseDownload()
     fun installUpdate(file: File) = updateManager.installUpdate(file)
+
+    fun togglePlaySound(sound: SoundItem) = audioPlayer.togglePlayPause(sound)
+    fun seekSound(progress: Float) = audioPlayer.seekTo(progress)
+    fun jumpSound(seconds: Int) = audioPlayer.jump(seconds)
+    fun toggleLoopSound() = audioPlayer.toggleLoop()
+    fun stopSound() = audioPlayer.stop()
+
+    fun importSound(uri: Uri) {
+        viewModelScope.launch {
+            soundRepository.importAudio(uri).onSuccess { item ->
+                showPill("Imported: ${item.title}", PillKind.Success)
+                audioPlayer.play(item)
+            }.onFailure { err ->
+                showPill("Failed to import audio: ${err.message}", PillKind.Error)
+            }
+        }
+    }
+
+    fun applyBootSound(sound: SoundItem) {
+        viewModelScope.launch {
+            soundRepository.setActiveSound(sound.id).onSuccess {
+                showPill("Boot sound applied: ${sound.title}", PillKind.Success)
+            }.onFailure { err ->
+                showPill("Failed to set boot sound: ${err.message}", PillKind.Error)
+            }
+        }
+    }
+
+    fun deleteSound(sound: SoundItem) {
+        viewModelScope.launch {
+            soundRepository.deleteSound(sound.id).onSuccess {
+                if (audioPlayer.playbackState.value.currentSound?.id == sound.id) {
+                    audioPlayer.stop()
+                }
+                showPill("Deleted: ${sound.title}", PillKind.Info)
+            }.onFailure { err ->
+                showPill("Failed to delete sound: ${err.message}", PillKind.Error)
+            }
+        }
+    }
 
     private val _appSettings = MutableStateFlow(AppSettings())
     val appSettings: StateFlow<AppSettings> = _appSettings.asStateFlow()
@@ -78,6 +129,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val settingsLoaded: StateFlow<Boolean> = _settingsLoaded.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            soundRepository.initialize()
+        }
         viewModelScope.launch {
             // Publish the settings before flipping the flag so the first themed frame is already correct.
             settingsStore.flow.collect { s ->
@@ -1116,6 +1170,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         bytes > 1_048_576L -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
         bytes > 1024L -> "${bytes / 1024L} KB"
         else -> "$bytes B"
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        audioPlayer.release()
     }
 }
 

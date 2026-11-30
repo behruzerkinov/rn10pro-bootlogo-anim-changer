@@ -10,6 +10,7 @@ enum class MainTab(val label: String) {
     Home("Home"),
     Logo("Logo"),
     Animation("Animation"),
+    Sound("Sound"),
     Settings("Settings")
 }
 

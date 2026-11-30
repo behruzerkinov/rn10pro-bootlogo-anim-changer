@@ -1,6 +1,14 @@
 package dev.sweetlogostudio.app.ui.component
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -9,15 +17,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,7 +41,6 @@ import dev.sweetlogostudio.app.ui.component.kit.PillCapsule
 import dev.sweetlogostudio.app.ui.theme.AppDimens
 import dev.sweetlogostudio.app.ui.theme.LocalAppPalette
 import kotlin.math.abs
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 
@@ -54,20 +67,16 @@ private fun MainTab.icon(): ImageVector = when (this) {
     MainTab.Home -> Icons.Rounded.Home
     MainTab.Logo -> Icons.Rounded.GridView
     MainTab.Animation -> Icons.Rounded.PlayArrow
+    MainTab.Sound -> Icons.Rounded.GraphicEq
     MainTab.Settings -> Icons.Rounded.Settings
 }
 
 private val BarHeight = 58.dp
-private val PlusGap = 10.dp
 private const val UNSELECTED_ALPHA = 0.45f
 
 /**
- * Floating capsule dock (icon over label) with the round "+" beside it.
- *
- * Geometry and gestures are [PillCapsule]'s, so the pill sits [dev.sweetlogostudio.app.ui.component.kit.PillInset]
- * from the bar's edge on every side. It follows [position], the root pager's live position, in the
- * layer phase only: swiping between pages moves it with the finger and never recomposes the bar.
- * Sliding along the bar drags the pill; release selects the tab under it.
+ * Floating capsule dock with all 5 main tabs (Home, Logo, Animation, Sound, Settings)
+ * and the floating "+" action button positioned on the right bottom side above the bottom bar.
  */
 @Composable
 fun AppDock(
@@ -76,14 +85,21 @@ fun AppDock(
     onSelect: (MainTab) -> Unit,
     onPlus: () -> Unit,
     modifier: Modifier = Modifier,
+    hasMiniPlayer: Boolean = false,
 ) {
     val palette = LocalAppPalette.current
-    // 26 dp above the navigation bar inset (36 dp without one); the "+" shares it, so they line up.
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomGap = if (navBottom > 0.dp) 26.dp + navBottom else 36.dp
     val tabs = MainTab.entries
 
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+    val plusBottomOffset by animateDpAsState(
+        targetValue = bottomGap + BarHeight + 12.dp + (if (hasMiniPlayer) 66.dp else 0.dp),
+        animationSpec = spring(stiffness = 380f, dampingRatio = 0.78f),
+        label = "plusBottomOffset",
+    )
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        // Floating 5-tab capsule bar
         PillCapsule(
             labels = tabs.map { it.label },
             selectedIndex = selected.ordinal,
@@ -93,14 +109,16 @@ fun AppDock(
             unselectedAlpha = UNSELECTED_ALPHA,
             solidColor = palette.card,
             modifier = Modifier
-                .weight(1f)
-                .padding(start = AppDimens.PageMargin, end = PlusGap, bottom = bottomGap),
+                .fillMaxWidth()
+                .padding(horizontal = AppDimens.PageMargin)
+                .padding(bottom = bottomGap)
+                .align(Alignment.BottomCenter),
         ) { index ->
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(tabs[index].icon(), contentDescription = null, tint = palette.ink, modifier = Modifier.size(23.dp))
+                Icon(tabs[index].icon(), contentDescription = null, tint = palette.ink, modifier = Modifier.size(22.dp))
                 Text(
                     text = tabs[index].label,
                     color = palette.ink,
@@ -112,15 +130,40 @@ fun AppDock(
                 )
             }
         }
-        FloatingActionButton(
-            onClick = onPlus,
+
+        // Floating plus button at right bottom side above the bottom bar with spring press micro-animation
+        val plusInteraction = remember { MutableInteractionSource() }
+        val isPlusPressed by plusInteraction.collectIsPressedAsState()
+        val plusScale by animateFloatAsState(
+            targetValue = if (isPlusPressed) 0.92f else 1f,
+            animationSpec = spring(stiffness = 450f, dampingRatio = 0.65f),
+            label = "plusScale",
+        )
+
+        Box(
             modifier = Modifier
-                .padding(end = AppDimens.PageMargin, bottom = bottomGap + 1.dp)
-                .size(AppDimens.PlusButton),
-            containerColor = palette.ink,
-            shadowElevation = 0.dp,
+                .align(Alignment.BottomEnd)
+                .padding(end = AppDimens.PageMargin, bottom = plusBottomOffset)
+                .size(AppDimens.PlusButton)
+                .graphicsLayer {
+                    scaleX = plusScale
+                    scaleY = plusScale
+                }
+                .clip(CircleShape)
+                .background(palette.ink)
+                .clickable(
+                    interactionSource = plusInteraction,
+                    indication = null,
+                    onClick = onPlus,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = "Add", tint = palette.onInk, modifier = Modifier.size(26.dp))
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = "Add",
+                tint = palette.onInk,
+                modifier = Modifier.size(26.dp),
+            )
         }
     }
 }

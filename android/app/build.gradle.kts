@@ -13,8 +13,8 @@ android {
         applicationId = "dev.sweetlogostudio.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.0.8"
+        versionCode = 9
+        versionName = "0.0.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

@@ -5,8 +5,10 @@ import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -93,6 +95,9 @@ import dev.sweetlogostudio.app.ui.screen.SettingsScreen
 import dev.sweetlogostudio.app.ui.screen.library.CompareScreen
 import dev.sweetlogostudio.app.ui.screen.StudioScreen
 import dev.sweetlogostudio.app.ui.editor.PhotoEditorScreen
+import dev.sweetlogostudio.app.ui.sound.MiniPlayer
+import dev.sweetlogostudio.app.ui.sound.NowPlayingSheet
+import dev.sweetlogostudio.app.ui.sound.SoundScreen
 import dev.sweetlogostudio.app.ui.nav.NavState
 import dev.sweetlogostudio.app.ui.nav.NavStateSaver
 import dev.sweetlogostudio.app.ui.nav.Route
@@ -135,6 +140,10 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
     val pillMessage by viewModel.pillMessage.collectAsStateWithLifecycle()
     val studioState by viewModel.studioState.collectAsStateWithLifecycle()
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val sounds by viewModel.sounds.collectAsStateWithLifecycle()
+    val activeSoundId by viewModel.activeSoundId.collectAsStateWithLifecycle()
+    val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
+    var nowPlayingVisible by remember { mutableStateOf(false) }
 
     var nav by rememberSaveable(stateSaver = NavStateSaver) { mutableStateOf(NavState()) }
     val context = LocalContext.current
@@ -216,6 +225,14 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
         LaunchedEffect(nav.stack.isEmpty()) { if (nav.stack.isNotEmpty()) plusSheetVisible = false }
         val pickLogo = rememberLogoPicker(viewModel)
         val pickAnim = rememberAnimPicker(viewModel)
+        val audioPicker = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            uri?.let { viewModel.importSound(it) }
+        }
+        fun pickSound() {
+            audioPicker.launch(dev.sweetlogostudio.app.data.audio.SoundFormat.supportedMimeTypes)
+        }
 
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val dockBottomClearance = 104.dp + navBottom
@@ -256,6 +273,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                     bar = {
                         ProvideSurfaceBackdrop(backdrop) {
                             Box(Modifier.fillMaxSize()) {
+                                val hasMiniPlayer = playbackState.currentSound != null
                                 AppDock(
                                     selected = nav.tab,
                                     // Live pager position: the pill follows a page swipe.
@@ -269,10 +287,41 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                         when (nav.tab) {
                                             MainTab.Logo -> pickLogo()
                                             MainTab.Animation -> pickAnim()
+                                            MainTab.Sound -> pickSound()
                                             else -> plusSheetVisible = true
                                         }
                                     },
+                                    hasMiniPlayer = hasMiniPlayer,
                                     modifier = Modifier.align(Alignment.BottomCenter),
+                                )
+                                // Apple Music-style floating mini-player pill above bottom dock
+                                if (hasMiniPlayer && nav.stack.isEmpty()) {
+                                    val bottomGap = if (navBottom > 0.dp) 26.dp + navBottom else 36.dp
+                                    MiniPlayer(
+                                        playbackState = playbackState,
+                                        onTogglePlay = {
+                                            playbackState.currentSound?.let { viewModel.togglePlaySound(it) }
+                                        },
+                                        onOpenNowPlaying = { nowPlayingVisible = true },
+                                        onClose = { viewModel.stopSound() },
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(horizontal = AppDimens.PageMargin)
+                                            .padding(bottom = bottomGap + 58.dp + 10.dp),
+                                    )
+                                }
+                                // Full iOS Now Playing sheet
+                                NowPlayingSheet(
+                                    visible = nowPlayingVisible,
+                                    playbackState = playbackState,
+                                    onTogglePlay = {
+                                        playbackState.currentSound?.let { viewModel.togglePlaySound(it) }
+                                    },
+                                    onSeek = viewModel::seekSound,
+                                    onJump = viewModel::jumpSound,
+                                    onToggleLoop = viewModel::toggleLoopSound,
+                                    onSetAsBootSound = viewModel::applyBootSound,
+                                    onDismiss = { nowPlayingVisible = false },
                                 )
                                 // Covers tabs and dock; pushed pages (Compare) slide over it.
                                 GalleryViewer(
@@ -312,6 +361,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                         listOf(
                                             "New bootloader logo" to "Create or import a splash image",
                                             "New boot animation" to "Turn a video or GIF into bootanim",
+                                            "New boot sound" to "Import an MP3, WAV, M4A or OGG track",
                                         ).forEachIndexed { idx, (label, sub) ->
                                             val selected = choice == idx
                                             val cardShape = RoundedCornerShape(16.dp)
@@ -356,7 +406,11 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                                 .background(palette.ink)
                                                 .clickable {
                                                     plusSheetVisible = false
-                                                    if (choice == 0) pickLogo() else pickAnim()
+                                                    when (choice) {
+                                                        0 -> pickLogo()
+                                                        1 -> pickAnim()
+                                                        else -> pickSound()
+                                                    }
                                                 },
                                             contentAlignment = Alignment.Center,
                                         ) {
@@ -430,6 +484,21 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                             thumbs = thumbs,
                                             contentPadding = topBarContentPadding,
                                             active = nav.tab == pageTab,
+                                        )
+
+                                        MainTab.Sound -> SoundScreen(
+                                            sounds = sounds,
+                                            activeSoundId = activeSoundId,
+                                            playbackState = playbackState,
+                                            contentPadding = topBarContentPadding,
+                                            onTogglePlay = viewModel::togglePlaySound,
+                                            onSelectSoundForNowPlaying = { sound ->
+                                                viewModel.togglePlaySound(sound)
+                                                nowPlayingVisible = true
+                                            },
+                                            onSetAsBootSound = viewModel::applyBootSound,
+                                            onDeleteSound = viewModel::deleteSound,
+                                            onImportAudio = ::pickSound,
                                         )
 
                                         MainTab.Settings -> SettingsScreen(
