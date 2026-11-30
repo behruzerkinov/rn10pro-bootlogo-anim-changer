@@ -165,8 +165,7 @@ class SoundRepository(
         val soundFile = sound.file ?: return
         if (!soundFile.exists()) return
 
-        // In demo mode or root mode, deploy to module bootaudio path
-        // RootEngine handles local demo store or Magisk / KernelSU / APatch module
+        // Only stages a copy; nothing on the system plays it yet.
         val stageDir = File(context.filesDir, "stage_audio")
         stageDir.mkdirs()
         val stageTarget = File(stageDir, "bootaudio.wav")

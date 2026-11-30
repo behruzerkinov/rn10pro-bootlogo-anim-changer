@@ -83,7 +83,6 @@ private data class SeedPackJson(
 class RootEngine(private val context: Context) {
     companion object {
         const val DATA_DIR = "/data/adb/sweet_logo_studio"
-        const val MOD_DIR = "/data/adb/modules/sweet_logo_studio"
         const val SD_DIR = "/sdcard/SweetLogoStudio"
         private const val MAX_BUILDS = 5
         private const val MAX_DUMP_BYTES = 67_108_864L
@@ -504,16 +503,7 @@ class RootEngine(private val context: Context) {
         val animTarget = sections["ANIM_TARGET"]?.trim().orEmpty()
             .ifBlank { "/product/media/bootanimation.zip" }
 
-        val moduleInstalled = Shell.cmd("[ -d $MOD_DIR ]").exec().isSuccess
         val lastBootRaw = sections["LAST_BOOT"]?.trim().orEmpty()
-        val lastBoot = if (lastBootRaw.isNotBlank()) {
-            lastBootRaw
-        } else if (!moduleInstalled) {
-            "KernelSU module not installed (animations stored ready for module)"
-        } else {
-            ""
-        }
-
         val info = DeviceInfo(
             deviceDetected = state["device_detected"]?.ifBlank { cachedDeviceDetected } ?: cachedDeviceDetected,
             deviceSelected = state["device_selected"]?.ifBlank { "auto" } ?: "auto",
@@ -537,7 +527,7 @@ class RootEngine(private val context: Context) {
             entries = entries,
             anims = rawAnims,
             activeAnimId = activeAnimId,
-            lastBootStatus = lastBoot,
+            lastBootStatus = lastBootRaw,
             animTarget = animTarget,
             studioLog = sections["LOG"].orEmpty(),
             pendingDetected = state["pending_detected"].orEmpty(),
@@ -1028,22 +1018,6 @@ class RootEngine(private val context: Context) {
         }
     }
 
-    suspend fun restoreAndDisableModule(): String = withContext(Dispatchers.IO) {
-        val res = restoreOriginalLogo(dryRunOverride = false)
-        if (!cachedDemoMode) {
-            setRootState("bootanim_active", "")
-            Shell.cmd(
-                "if [ -d $MOD_DIR ]; then touch $MOD_DIR/disable; fi"
-            ).exec()
-            appendRootLog("restore_disable: original restored, module disabled")
-        }
-        if (res.already) {
-            "Original logo was already active. Module disabled."
-        } else {
-            "Original logo restored and module disabled. Reboot afterwards."
-        }
-    }
-
     // ------------------------------------------------------------------ create custom logo & anim
 
     suspend fun saveCustomLogo(
@@ -1454,6 +1428,8 @@ class RootEngine(private val context: Context) {
                 ).exec()
                 require(checkRes.isSuccess) { "Animation file missing or fails hash check" }
 
+                installBootScript()
+
                 Shell.cmd(
                     "chcon u:object_r:system_file:s0 ${shQuote(animZip)} 2>/dev/null || true",
                     "chmod 644 ${shQuote(animZip)}",
@@ -1472,10 +1448,21 @@ class RootEngine(private val context: Context) {
         }
     }
 
+    private fun installBootScript() {
+        writeTextToRoot(BootScript.text, BootScript.PATH)
+        val ready = Shell.cmd("chmod 755 ${BootScript.PATH}", "[ -x ${BootScript.PATH} ]").exec()
+        check(ready.isSuccess) { "Could not set the animation up for startup" }
+    }
+
+    private fun removeBootScript() {
+        Shell.cmd("rm -f ${BootScript.PATH}").exec()
+    }
+
     suspend fun turnOffBootAnim() = withContext(Dispatchers.IO) {
         flashMutex.withLock {
             if (!cachedDemoMode) {
                 setRootState("bootanim_active", "")
+                removeBootScript()
                 appendRootLog("anim: boot animation reset to ROM default")
             } else {
                 val state = readPropFile(File(demoRootDir, "state.prop")).toMutableMap()
@@ -1516,9 +1503,8 @@ class RootEngine(private val context: Context) {
         }
     }
 
-    suspend fun exportBootAnim(anim: BootAnimEntry, format: String): String = withContext(Dispatchers.IO) {
+    suspend fun exportBootAnim(anim: BootAnimEntry): String = withContext(Dispatchers.IO) {
         require(validIdRegex.matches(anim.id)) { "Invalid animation id" }
-        require(format == "raw" || format == "module") { "Format must be raw or module" }
 
         val safeName = safeFileName(anim.name)
         val rawZipStage = newStageFile("anim_raw_${anim.id}", ".zip")
@@ -1537,20 +1523,11 @@ class RootEngine(private val context: Context) {
                 }
             }
 
-            val fileName = if (format == "raw") {
-                "${safeName}_bootanimation.zip"
-            } else {
-                "${safeName}_bootanimation_module.zip"
-            }
-
-            if (format == "raw") {
-                rawZipStage.copyTo(exportStage, overwrite = true)
-            } else {
-                buildBootAnimModuleZip(anim, rawZipStage, exportStage)
-            }
+            val fileName = "${safeName}_bootanimation.zip"
+            rawZipStage.copyTo(exportStage, overwrite = true)
 
             val destPath = writeExportFile(exportStage, fileName, null)
-            appendLog("anim: export ${anim.id} $format -> $destPath")
+            appendLog("anim: export ${anim.id} -> $destPath")
             destPath
         } finally {
             rawZipStage.delete()
@@ -1756,83 +1733,6 @@ class RootEngine(private val context: Context) {
             }
         }
         require(extractedSha == imageSha256) { "Exported recovery zip self-check failed" }
-    }
-
-    private fun buildBootAnimModuleZip(anim: BootAnimEntry, rawAnimZip: File, outZip: File) {
-        val modSuffix = anim.id.filter { it in 'a'..'z' || it in '0'..'9' }.takeLast(10)
-        val moduleId = "sweet_bootanim_$modSuffix"
-        val moduleProp = buildString {
-            appendLine("id=$moduleId")
-            appendLine("name=Boot animation: ${anim.name}")
-            appendLine("version=v1")
-            appendLine("versionCode=1")
-            appendLine("author=Sweet Logo Studio")
-            appendLine("description=Plays this boot animation after the Mi logo. Applied in memory at boot; no partition is written. Made with Sweet Logo Studio.")
-        }.toByteArray(StandardCharsets.UTF_8)
-
-        val magiskBinaryStage = newStageFile("magisk_ub", ".sh")
-        val postFsStage = newStageFile("anim_pfs", ".sh")
-        val bootCompStage = newStageFile("anim_bc", ".sh")
-        try {
-            val hasModuleFiles = !cachedDemoMode && Shell.cmd(
-                "[ -f $MOD_DIR/META-INF/com/google/android/update-binary ] && [ -f $MOD_DIR/data/anim_module/post-fs-data.sh ]"
-            ).exec().isSuccess
-
-            val updateBinaryBytes: ByteArray
-            val postFsBytes: ByteArray
-            val bootCompBytes: ByteArray
-
-            if (hasModuleFiles) {
-                copyRootToLocal("$MOD_DIR/META-INF/com/google/android/update-binary", magiskBinaryStage)
-                copyRootToLocal("$MOD_DIR/data/anim_module/post-fs-data.sh", postFsStage)
-                copyRootToLocal("$MOD_DIR/data/anim_module/boot-completed.sh", bootCompStage)
-                updateBinaryBytes = magiskBinaryStage.readBytes()
-                postFsBytes = postFsStage.readBytes()
-                bootCompBytes = bootCompStage.readBytes()
-            } else {
-                updateBinaryBytes = DEFAULT_MAGISK_UPDATE_BINARY.toByteArray(StandardCharsets.UTF_8)
-                postFsBytes = DEFAULT_ANIM_POST_FS_DATA.toByteArray(StandardCharsets.UTF_8)
-                bootCompBytes = DEFAULT_ANIM_BOOT_COMPLETED.toByteArray(StandardCharsets.UTF_8)
-            }
-
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(outZip), 65536)).use { zos ->
-                zos.putNextEntry(ZipEntry("META-INF/com/google/android/update-binary"))
-                zos.write(updateBinaryBytes)
-                zos.closeEntry()
-
-                zos.putNextEntry(ZipEntry("META-INF/com/google/android/updater-script"))
-                zos.write("#MAGISK\n".toByteArray(StandardCharsets.UTF_8))
-                zos.closeEntry()
-
-                zos.putNextEntry(ZipEntry("module.prop"))
-                zos.write(moduleProp)
-                zos.closeEntry()
-
-                zos.putNextEntry(ZipEntry("post-fs-data.sh"))
-                zos.write(postFsBytes)
-                zos.closeEntry()
-
-                zos.putNextEntry(ZipEntry("boot-completed.sh"))
-                zos.write(bootCompBytes)
-                zos.closeEntry()
-
-                zos.putNextEntry(ZipEntry("bootanimation.zip"))
-                FileInputStream(rawAnimZip).use { input ->
-                    val buf = ByteArray(65536)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        zos.write(buf, 0, n)
-                    }
-                }
-                zos.closeEntry()
-                zos.finish()
-            }
-        } finally {
-            magiskBinaryStage.delete()
-            postFsStage.delete()
-            bootCompStage.delete()
-        }
     }
 
     private fun extractLogoFromZip(zipFile: File, destFile: File) {
@@ -2435,43 +2335,3 @@ class RootEngine(private val context: Context) {
 
     private fun shQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
 }
-
-private const val DEFAULT_MAGISK_UPDATE_BINARY = """#!/sbin/sh
-umask 022
-ui_print() { echo "${'$'}1"; }
-require_new_magisk() {
-  ui_print "Please install Magisk v20.4+ or KernelSU!"
-  exit 1
-}
-OUTFD=${'$'}2
-ZIPFILE=${'$'}3
-mount /data 2>/dev/null
-[ -f /data/adb/magisk/util_functions.sh ] || require_new_magisk
-. /data/adb/magisk/util_functions.sh
-[ ${'$'}MAGISK_VER_CODE -lt 20400 ] && require_new_magisk
-install_module
-exit 0
-"""
-
-private const val DEFAULT_ANIM_POST_FS_DATA = """MODDIR=${'$'}{0%/*}
-Z=${'$'}MODDIR/bootanimation.zip
-C=${'$'}MODDIR/boot_count
-cnt=$(cat "${'$'}C" 2>/dev/null); case "${'$'}cnt" in ''|*[!0-9]*) cnt=0 ;; esac
-cnt=$((cnt + 1)); echo "${'$'}cnt" > "${'$'}C"
-[ "${'$'}cnt" -gt 2 ] && exit 0
-[ -f "${'$'}Z" ] || exit 0
-for t in /apex/com.android.bootanimation/etc/bootanimation.zip /product/media/bootanimation.zip /oem/media/bootanimation.zip /system/media/bootanimation.zip; do
-  [ -f "${'$'}t" ] && break
-  t=
-done
-[ -n "${'$'}t" ] || exit 0
-chcon u:object_r:system_file:s0 "${'$'}Z" 2>/dev/null
-mount -o bind "${'$'}Z" "${'$'}t" || exit 0
-d=${'$'}{t%/*}/bootanimation-dark.zip
-[ -f "${'$'}d" ] && [ ! -L "${'$'}d" ] && mount -o bind "${'$'}Z" "${'$'}d"
-[ "$(getprop init.svc.bootanim)" = running ] && setprop ctl.restart bootanim
-exit 0
-"""
-
-private const val DEFAULT_ANIM_BOOT_COMPLETED = """echo 0 > "${'$'}{0%/*}/boot_count"
-"""

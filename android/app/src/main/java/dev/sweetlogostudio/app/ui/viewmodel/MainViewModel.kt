@@ -1118,23 +1118,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun restoreAndDisableModule() {
-        if (_uiState.value.busy) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(busy = true) }
-            showPill("Restoring original logo & disabling module…", PillKind.Busy, 60_000L)
-            runCatching { rootEngine.restoreAndDisableModule() }
-                .onSuccess { msg ->
-                    refreshInternal(fast = false, silentErrors = true)
-                    showPill(msg, PillKind.Success, 7000L)
-                }
-                .onFailure { e ->
-                    showPill("Failed: ${e.message}", PillKind.Error, 7000L)
-                }
-            _uiState.update { it.copy(busy = false) }
-        }
-    }
-
     fun loadStudioLog() {
         viewModelScope.launch {
             runCatching { rootEngine.readStudioLog() }
