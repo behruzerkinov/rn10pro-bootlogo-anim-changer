@@ -23,8 +23,10 @@ android {
     }
 
     // Android only installs an update signed with the same key as the installed app.
-    // Releases are built locally and uploaded to GitHub by hand, so keep using the same key.
-    // That is this machine's debug key, unless the SLS_* variables name another keystore.
+    // From v0.2.0 releases are signed with the "sweetlogostudio" release keystore (certificate
+    // SHA-256 3f2d39a3…4e1fcc), kept outside the repo. Set the SLS_* variables to it when building
+    // a release; without them the build falls back to this machine's debug key, which won't
+    // install over a release build.
     val releaseKeystore = System.getenv("SLS_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
 
     signingConfigs {
