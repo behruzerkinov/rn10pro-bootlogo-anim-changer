@@ -1,0 +1,83 @@
+[
+  {
+    "id": "builtin_macos",
+    "title": "macOS",
+    "author": "Apple",
+    "file": "macos.mp3",
+    "durationMs": 3878,
+    "sha256": "aa1ffcf0cd269fcab12e0d2182c440f3cc166f9941e72cf71eb8b6c0363a542d",
+    "source": "https://github.com/gxanshu/macos-bigsur-sound-theme-linux (sounds/mac-os-big-sur-startup.mp3; community repo, Big Sur chime)"
+  },
+  {
+    "id": "builtin_windows11",
+    "title": "Windows 11",
+    "author": "Microsoft",
+    "file": "windows11.wav",
+    "durationMs": 3280,
+    "sha256": "8dabd90c9ad1be80f3b67258da0b78d0dda6f4257d41a57427629c0837650a26",
+    "source": "This PC: imageres.dll.mun, WAVE resource 5080"
+  },
+  {
+    "id": "builtin_samsung",
+    "title": "Samsung Galaxy",
+    "author": "Samsung",
+    "file": "samsung.ogg",
+    "durationMs": 3000,
+    "sha256": "e4ae946f9b849801334675c22763ef19845a13bd912637d0fcbd245f5b0ccf7b",
+    "source": "https://github.com/Exynos7870-labs/samsung_j7toplteskt_dump (system/system/media/audio/ui/PowerOn.ogg; SK Telecom firmware)"
+  },
+  {
+    "id": "builtin_xiaomi",
+    "title": "Xiaomi POCO",
+    "author": "Xiaomi",
+    "file": "xiaomi.mp3",
+    "durationMs": 4056,
+    "sha256": "302225dd697fd9d4c879295c9bb20bf69a3e8955be1008fee7d561aca1cfe5b9",
+    "source": "https://github.com/Jagatg/dump_device_xiaomi_ice (system/media/cust_config/Poco/bootaudio.mp3)"
+  },
+  {
+    "id": "builtin_oppo",
+    "title": "OPPO",
+    "author": "OPPO",
+    "file": "oppo.mp3",
+    "durationMs": 5745,
+    "sha256": "e0d3d29419f8cf4f80d96c93d69618fc4ced7a248fafb92742400998972e60ff",
+    "source": "https://github.com/el-vertedero/oppo_op5e8bl1_dump (my_stock/media/audio/ui/poweron.mp3; identical file in a realme dump)"
+  },
+  {
+    "id": "builtin_tecno",
+    "title": "Tecno",
+    "author": "Transsion",
+    "file": "tecno.ogg",
+    "durationMs": 5000,
+    "sha256": "2c9ca685d3fd4e74d935387c9c04086a50f180024342fd8a2c5471e8c5f63e1e",
+    "source": "https://github.com/isus203/dump_tecno_TECNO-LE7 (product/media/audio/bootsound/Waltz.ogg)"
+  },
+  {
+    "id": "builtin_motorola",
+    "title": "Motorola",
+    "author": "Motorola",
+    "file": "motorola.wav",
+    "durationMs": 4053,
+    "sha256": "3032f7aff90efefecb2b99ba70ef8bcb7bc00fdfa7f39fb056ed7053b1e93e38",
+    "source": "https://github.com/leddaz-dump-stash/motorola_borag_dump (product/media/bootanimation.zip: part0/audio.wav)"
+  },
+  {
+    "id": "builtin_honor",
+    "title": "Honor",
+    "author": "Honor",
+    "file": "honor.ogg",
+    "durationMs": 4000,
+    "sha256": "c85c868bed1023340df937793ca3fdb10d170a32a5e7ee5722fcbcdbc3e41f3d",
+    "source": "https://github.com/Jiovanni-dump/honor_mt6877_dump (system/system/media/audio/animationsounds/bootSound.ogg)"
+  },
+  {
+    "id": "builtin_huawei",
+    "title": "Huawei",
+    "author": "Huawei",
+    "file": "huawei.ogg",
+    "durationMs": 2916,
+    "sha256": "b4fed69b3bf28ec6eb8eadd1999ec63da72da8e3025e2cfa97da71ba5437a41a",
+    "source": "https://github.com/hi3635-dev/firmware_dump (system_3/media/audio/animationsounds/bootSound.ogg)"
+  }
+]

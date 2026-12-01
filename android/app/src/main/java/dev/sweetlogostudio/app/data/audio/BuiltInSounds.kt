@@ -20,8 +20,8 @@ data class BuiltInSound(
 )
 
 /**
- * Reads `index.json`. The sounds belong to their makers and are only present in local builds, so a
- * missing or broken index just means there are no built-ins.
+ * Reads `index.json`, which also records where each sound came from. A missing or broken index just
+ * means there are no built-ins.
  */
 fun parseBuiltInSounds(json: String): List<BuiltInSound> = runCatching {
     Json.parseToJsonElement(json).jsonArray.mapNotNull { element ->
