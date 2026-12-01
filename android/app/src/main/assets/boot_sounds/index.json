@@ -18,13 +18,13 @@
     "source": "This PC: imageres.dll.mun, WAVE resource 5080"
   },
   {
-    "id": "builtin_samsung",
+    "id": "builtin_samsung_oth",
     "title": "Samsung Galaxy",
     "author": "Samsung",
     "file": "samsung.ogg",
-    "durationMs": 3000,
-    "sha256": "e4ae946f9b849801334675c22763ef19845a13bd912637d0fcbd245f5b0ccf7b",
-    "source": "https://github.com/Exynos7870-labs/samsung_j7toplteskt_dump (system/system/media/audio/ui/PowerOn.ogg; SK Telecom firmware)"
+    "durationMs": 9394,
+    "sha256": "548e0b9e8dac7df4322991131501f3e312f79a739e5fe9823796db86876244e4",
+    "source": "https://github.com/RandomPush/samsung_b7s_dump (system/system/media/audio/ui/Media_preview_Over_the_horizon.ogg; One UI 8, Android 16, F766BXXS5AYJ3). Over the Horizon, first 9.4 s with a fade-out; not a boot sound: this firmware ships none"
   },
   {
     "id": "builtin_xiaomi",
@@ -76,8 +76,8 @@
     "title": "Huawei",
     "author": "Huawei",
     "file": "huawei.ogg",
-    "durationMs": 2916,
-    "sha256": "b4fed69b3bf28ec6eb8eadd1999ec63da72da8e3025e2cfa97da71ba5437a41a",
-    "source": "https://github.com/hi3635-dev/firmware_dump (system_3/media/audio/animationsounds/bootSound.ogg)"
+    "durationMs": 6062,
+    "sha256": "9d7e7c17b9fa50ef8a9b90ecd1de34799aae909c54bd7bfdb859c67ec6c727be",
+    "source": "https://archive.org/details/bootanimation_202108 (bootSound.ogg; uploader says extracted from a Huawei P9 lite 2017)"
   }
 ]
