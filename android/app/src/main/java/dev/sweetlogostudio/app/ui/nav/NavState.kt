@@ -9,6 +9,7 @@ sealed interface Route {
     data object Studio : Route
     data object BackupRestore : Route
     data object Credits : Route
+    data object Debug : Route
     data class Edit(val id: String) : Route
 }
 
@@ -39,6 +40,7 @@ private fun Route.encode(): String = when (this) {
     Route.Studio -> "Studio:"
     Route.BackupRestore -> "BackupRestore:"
     Route.Credits -> "Credits:"
+    Route.Debug -> "Debug:"
     is Route.Edit -> "Edit:$id"
 }
 
@@ -50,6 +52,7 @@ private fun decodeRoute(s: String): Route? {
         "Studio" -> Route.Studio
         "BackupRestore" -> Route.BackupRestore
         "Credits" -> Route.Credits
+        "Debug" -> Route.Debug
         "Edit" -> Route.Edit(id)
         else -> null
     }

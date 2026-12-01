@@ -8,9 +8,33 @@ import java.io.File
  */
 enum class SoundFilter(val label: String) {
     All("All Sounds"),
-    BuiltIn("Built-in"),
+    Startup("Startup"),
+    Mechanical("Mechanical"),
+    Game("Game"),
     Mine("Mine"),
     Active("Active"),
+}
+
+/** Which shelf a built-in sound sits on; imports are [Custom]. Keys match `category` in index.json. */
+enum class SoundCategory(val key: String, val label: String) {
+    Startup("startup", "Startup"),
+    Mechanical("mechanical", "Mechanical"),
+    Game("game", "Game"),
+    Custom("custom", "Custom");
+
+    companion object {
+        fun fromKey(key: String?): SoundCategory = entries.firstOrNull { it.key == key } ?: Startup
+    }
+}
+
+/** The sounds a filter chip shows. */
+fun List<SoundItem>.filterBy(filter: SoundFilter): List<SoundItem> = when (filter) {
+    SoundFilter.All -> this
+    SoundFilter.Startup -> filter { it.isBuiltIn && it.category == SoundCategory.Startup }
+    SoundFilter.Mechanical -> filter { it.category == SoundCategory.Mechanical }
+    SoundFilter.Game -> filter { it.category == SoundCategory.Game }
+    SoundFilter.Mine -> filter { !it.isBuiltIn }
+    SoundFilter.Active -> filter { it.isActive }
 }
 
 /**
@@ -73,6 +97,7 @@ data class SoundItem(
     val fileSize: Long = 0L,
     val isBuiltIn: Boolean = false,
     val isActive: Boolean = false,
+    val category: SoundCategory = SoundCategory.Custom,
     val localPath: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val waveformPeaks: List<Float> = emptyList(),

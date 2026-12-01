@@ -41,6 +41,7 @@ import dev.sweetlogostudio.app.data.update.ReleaseCatalogItem
 import dev.sweetlogostudio.app.data.update.UpdateCatalog
 import dev.sweetlogostudio.app.data.update.UpdateManager
 import dev.sweetlogostudio.app.data.update.UpdateState
+import dev.sweetlogostudio.app.core.log.StudioLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -66,6 +67,8 @@ import kotlin.math.min
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
     private val settingsStore = AppSettingsStore(appContext)
+    private val debugPrefs = appContext.getSharedPreferences("debug", android.content.Context.MODE_PRIVATE)
+        .also { StudioLog.verbose = it.getBoolean("verbose", true) }
     private val rootEngine = RootEngine(appContext)
     val updateManager = UpdateManager(appContext)
     val updateState: StateFlow<UpdateState> = updateManager.updateState
@@ -112,10 +115,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun turnOffBootSound() {
+        viewModelScope.launch {
+            soundRepository.clearActiveSound().onSuccess {
+                showPill("Boot sound off", PillKind.Info)
+            }.onFailure { err ->
+                showPill("Failed to turn the boot sound off: ${err.message}", PillKind.Error)
+            }
+        }
+    }
+
     fun applyBootSound(sound: SoundItem) {
         viewModelScope.launch {
+            showPill("Preparing ${sound.title} for startup…", PillKind.Busy, 0L)
             soundRepository.setActiveSound(sound.id).onSuccess {
-                showPill("Boot sound applied: ${sound.title}", PillKind.Success)
+                showPill("Boot sound set: ${sound.title}. It plays from the next restart.", PillKind.Success)
             }.onFailure { err ->
                 showPill("Failed to set boot sound: ${err.message}", PillKind.Error)
             }
@@ -199,6 +213,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ------------------------------------------------------------------ navigation & pills
 
     fun showPill(text: String, kind: PillKind = PillKind.Info, durationMs: Long = 3200L) {
+        if (kind == PillKind.Error) StudioLog.e("ui", "shown to user: $text")
         val id = pillCounter.incrementAndGet()
         _pillMessage.value = PillMessage(id = id, text = text, kind = kind)
         pillTimerJob?.cancel()
@@ -1128,6 +1143,64 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 .onFailure { e -> showPill(e.message ?: "Failed to read log", PillKind.Error) }
         }
+    }
+
+    // ------------------------------------------------------------------ debug & logs
+
+    /** Live tail of the studio log (app, root commands and boot script lines). */
+    val logLines: StateFlow<List<String>> = StudioLog.lines
+
+    private val _diagnostics = MutableStateFlow("")
+    val diagnostics: StateFlow<String> = _diagnostics.asStateFlow()
+
+    /** What the Debug screen is doing right now, or null. */
+    private val _debugBusy = MutableStateFlow<String?>(null)
+    val debugBusy: StateFlow<String?> = _debugBusy.asStateFlow()
+
+    private val _verboseLogging = MutableStateFlow(StudioLog.verbose)
+    val verboseLogging: StateFlow<Boolean> = _verboseLogging.asStateFlow()
+
+    fun runDiagnostics() {
+        if (_debugBusy.value != null) return
+        viewModelScope.launch {
+            _debugBusy.value = "Running diagnostics…"
+            runCatching { rootEngine.runDiagnostics() }
+                .onSuccess { report ->
+                    _diagnostics.value = report
+                    val problems = report.lines().count { it.startsWith("!! ") }
+                    showPill(if (problems == 0) "Diagnostics: no problems found" else "Diagnostics: $problems problem(s) found", if (problems == 0) PillKind.Success else PillKind.Info)
+                }
+                .onFailure { e -> showPill("Diagnostics failed: ${e.message}", PillKind.Error) }
+            _debugBusy.value = null
+        }
+    }
+
+    fun exportDebugBundle() {
+        if (_debugBusy.value != null) return
+        viewModelScope.launch {
+            _debugBusy.value = "Packing debug bundle…"
+            runCatching { rootEngine.exportDebugBundle() }
+                .onSuccess { path ->
+                    showPill("Saved: $path", PillKind.Success, 7000L)
+                }
+                .onFailure { e -> showPill("Export failed: ${e.message}", PillKind.Error) }
+            _debugBusy.value = null
+        }
+    }
+
+    fun clearStudioLog() {
+        viewModelScope.launch {
+            runCatching { rootEngine.clearStudioLog() }
+                .onSuccess { showPill("Log cleared (old one kept as studio.log.1)", PillKind.Info) }
+                .onFailure { e -> showPill("Could not clear the log: ${e.message}", PillKind.Error) }
+        }
+    }
+
+    fun setVerboseLogging(on: Boolean) {
+        StudioLog.verbose = on
+        _verboseLogging.value = on
+        debugPrefs.edit().putBoolean("verbose", on).apply()
+        StudioLog.i("debug", "root command logging ${if (on) "on" else "off"}")
     }
 
     fun rebootDevice() {

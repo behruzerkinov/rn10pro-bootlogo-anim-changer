@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.sweetlogostudio.app.data.audio.PlaybackState
 import dev.sweetlogostudio.app.data.audio.SoundFilter
+import dev.sweetlogostudio.app.data.audio.filterBy
 import dev.sweetlogostudio.app.data.audio.SoundFormat
 import dev.sweetlogostudio.app.data.audio.SoundItem
 import dev.sweetlogostudio.app.data.audio.SoundSort
@@ -84,6 +85,7 @@ fun SoundScreen(
     onTogglePlay: (SoundItem) -> Unit,
     onSelectSoundForNowPlaying: (SoundItem) -> Unit,
     onSetAsBootSound: (SoundItem) -> Unit,
+    onTurnOffBootSound: () -> Unit = {},
     onDeleteSound: (SoundItem) -> Unit,
     onImportAudio: () -> Unit,
     modifier: Modifier = Modifier,
@@ -94,12 +96,7 @@ fun SoundScreen(
 
     // Filter sounds based on selection
     val filteredSounds = remember(sounds, currentFilter, activeSoundId) {
-        when (currentFilter) {
-            SoundFilter.All -> sounds
-            SoundFilter.BuiltIn -> sounds.filter { it.isBuiltIn }
-            SoundFilter.Mine -> sounds.filter { !it.isBuiltIn }
-            SoundFilter.Active -> sounds.filter { it.isActive }
-        }
+        sounds.filterBy(currentFilter)
     }
 
     // Sort sounds
@@ -207,6 +204,7 @@ fun SoundScreen(
                         onTogglePlay = { onTogglePlay(sound) },
                         onOpen = { onSelectSoundForNowPlaying(sound) },
                         onSetAsBootSound = { onSetAsBootSound(sound) },
+                        onTurnOffBootSound = onTurnOffBootSound,
                         onDelete = { onDeleteSound(sound) },
                     )
                 }
@@ -343,6 +341,7 @@ private fun SoundRowItem(
     onTogglePlay: () -> Unit,
     onOpen: () -> Unit,
     onSetAsBootSound: () -> Unit,
+    onTurnOffBootSound: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val palette = LocalAppPalette.current
@@ -405,6 +404,9 @@ private fun SoundRowItem(
                                 onClick = onSetAsBootSound,
                             ),
                         )
+                        if (isActive) {
+                            add(MorphMenuItem("Turn off boot sound", Icons.Rounded.VolumeUp, onClick = onTurnOffBootSound))
+                        }
                         if (!sound.isBuiltIn) {
                             add(MorphMenuItem("Delete sound", Icons.Rounded.DeleteOutline, destructive = true, startsSection = true, onClick = onDelete))
                         }

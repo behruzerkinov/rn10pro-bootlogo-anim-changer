@@ -5,10 +5,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.provider.OpenableColumns
 import android.util.LruCache
 import com.topjohnwu.superuser.Shell
+import dev.sweetlogostudio.app.BuildConfig
+import dev.sweetlogostudio.app.core.codec.BootZipComposer
+import dev.sweetlogostudio.app.core.log.StudioLog
 import dev.sweetlogostudio.app.core.codec.BootAnimBuildResult
 import dev.sweetlogostudio.app.core.codec.LogoFormat
 import dev.sweetlogostudio.app.data.model.BootAnimEntry
@@ -117,6 +121,8 @@ class RootEngine(private val context: Context) {
 
     suspend fun loadSnapshot(fast: Boolean = true): RootSnapshot = withContext(Dispatchers.IO) {
         probeEnvironment(recheckRoot = !fast || !cachedRootAvailable)
+        installLogSink()
+        logStartupOnce()
 
         if (!cachedDemoMode) {
             ensureRootStoreInitialized()
@@ -148,7 +154,7 @@ class RootEngine(private val context: Context) {
         }
         cachedDemoMode = false
 
-        val probeRes = Shell.cmd(
+        val probeRes = RootShell.cmd(
             """
             BB=""
             for b in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/busybox; do
@@ -242,20 +248,20 @@ class RootEngine(private val context: Context) {
         if (initializedRootStore) return
 
         // Create directories on /data/adb/sweet_logo_studio and /sdcard/SweetLogoStudio
-        Shell.cmd(
-            "mkdir -p $DATA_DIR/backup $DATA_DIR/slots $DATA_DIR/entries $DATA_DIR/previews $DATA_DIR/anims $DATA_DIR/builds $DATA_DIR/logs $DATA_DIR/tmp",
-            "mkdir -p $SD_DIR/import $SD_DIR/export $SD_DIR/backup 2>/dev/null || true"
+        RootShell.cmd(
+            "mkdir -p $DATA_DIR/backup $DATA_DIR/slots $DATA_DIR/entries $DATA_DIR/previews $DATA_DIR/anims $DATA_DIR/builds $DATA_DIR/logs/boots $DATA_DIR/tmp $DATA_DIR/active $DATA_DIR/sound $DATA_DIR/stock",
+            "mkdir -p $SD_DIR/import $SD_DIR/export $SD_DIR/backup $SD_DIR/logs $SD_DIR/debug 2>/dev/null || true"
         ).exec()
 
         // Seed built-in packs if any are missing
-        val existingEntries = Shell.cmd("ls $DATA_DIR/entries/*.prop 2>/dev/null").exec().out
+        val existingEntries = RootShell.cmd("ls $DATA_DIR/entries/*.prop 2>/dev/null").exec().out
             .map { File(it).nameWithoutExtension }
             .toSet()
 
         val packs = loadSeedPacks()
         for (pack in packs) {
             val slotDstMissing = pack.slots.distinct().filter { hash ->
-                !Shell.cmd("[ -f $DATA_DIR/slots/$hash.bmp.gz ]").exec().isSuccess
+                !RootShell.cmd("[ -f $DATA_DIR/slots/$hash.bmp.gz ]").exec().isSuccess
             }
             for (hash in slotDstMissing) {
                 copyAssetToRoot("seed/slots/$hash.bmp.gz", "$DATA_DIR/slots/$hash.bmp.gz")
@@ -276,7 +282,7 @@ class RootEngine(private val context: Context) {
                 )
                 writeTextToRoot(propText, "$DATA_DIR/entries/${pack.id}.prop")
             }
-            val hasPreview = Shell.cmd(
+            val hasPreview = RootShell.cmd(
                 "[ -f $DATA_DIR/previews/${pack.id}.png ] || [ -f $DATA_DIR/previews/${pack.id}.jpg ]"
             ).exec().isSuccess
             if (!hasPreview) {
@@ -285,13 +291,13 @@ class RootEngine(private val context: Context) {
         }
 
         // Safely initialize original backup read-only if missing and logo node is valid
-        val hasBackup = Shell.cmd("[ -f $DATA_DIR/backup/logo_original.img ] && [ -f $DATA_DIR/backup/logo_original.img.sha256 ]").exec().isSuccess
+        val hasBackup = RootShell.cmd("[ -f $DATA_DIR/backup/logo_original.img ] && [ -f $DATA_DIR/backup/logo_original.img.sha256 ]").exec().isSuccess
         if (!hasBackup && cachedNode.isNotBlank() && cachedNodeSize >= LogoFormat.IMAGE_SIZE) {
             initializeOriginalBackupSafely()
         }
 
         // Ensure default state.prop keys exist
-        val stateText = Shell.cmd("cat $DATA_DIR/state.prop 2>/dev/null").exec().out.joinToString("\n")
+        val stateText = RootShell.cmd("cat $DATA_DIR/state.prop 2>/dev/null").exec().out.joinToString("\n")
         val st = parseProp(stateText).toMutableMap()
         var dirty = false
         if (st["device_detected"].isNullOrBlank()) { st["device_detected"] = cachedDeviceDetected; dirty = true }
@@ -310,6 +316,7 @@ class RootEngine(private val context: Context) {
             writeRootStateMap(st)
         }
         initializedRootStore = true
+        runCatching { maintainBootSetup() }.onFailure { StudioLog.e("boot", "boot setup check failed", it) }
     }
 
     private fun initializeOriginalBackupSafely() {
@@ -317,7 +324,7 @@ class RootEngine(private val context: Context) {
         if (node.isBlank()) return
         val dumpTmp = newStageFile("orig_dump", ".img")
         try {
-            val ddRes = Shell.cmd(
+            val ddRes = RootShell.cmd(
                 "dd if=${shQuote(node)} of=${shQuote(dumpTmp.absolutePath)} bs=${LogoFormat.BLOCK} count=${LogoFormat.IMAGE_BLOCKS} 2>/dev/null",
                 "chmod 644 ${shQuote(dumpTmp.absolutePath)}"
             ).exec()
@@ -333,7 +340,7 @@ class RootEngine(private val context: Context) {
             val slotHashes = slots.map { bmp ->
                 val sha = LogoFormat.sha256Hex(bmp)
                 val dstSlot = "$DATA_DIR/slots/$sha.bmp.gz"
-                if (!Shell.cmd("[ -f ${shQuote(dstSlot)} ]").exec().isSuccess) {
+                if (!RootShell.cmd("[ -f ${shQuote(dstSlot)} ]").exec().isSuccess) {
                     val tmpGz = newStageFile("slot_$sha", ".bmp.gz")
                     try {
                         tmpGz.writeBytes(LogoFormat.gzipCompress(bmp))
@@ -363,7 +370,7 @@ class RootEngine(private val context: Context) {
                 shaFile.writeText("${check.sha256}  logo_original.img\n")
                 copyLocalToRoot(dumpTmp, "$DATA_DIR/backup/logo_original.img")
                 copyLocalToRoot(shaFile, "$DATA_DIR/backup/logo_original.img.sha256")
-                Shell.cmd(
+                RootShell.cmd(
                     "mkdir -p $SD_DIR/backup 2>/dev/null || true",
                     "cp -f $DATA_DIR/backup/logo_original.img $SD_DIR/backup/logo_original.img 2>/dev/null || true",
                     "cp -f $DATA_DIR/backup/logo_original.img.sha256 $SD_DIR/backup/logo_original.img.sha256 2>/dev/null || true"
@@ -373,7 +380,7 @@ class RootEngine(private val context: Context) {
             }
 
             // Write entries/original.prop if missing
-            if (!Shell.cmd("[ -f $DATA_DIR/entries/original.prop ]").exec().isSuccess) {
+            if (!RootShell.cmd("[ -f $DATA_DIR/entries/original.prop ]").exec().isSuccess) {
                 val prop = buildEntryProp(
                     id = "original",
                     name = "Original on device",
@@ -413,7 +420,7 @@ class RootEngine(private val context: Context) {
         val liveSize = if (!fast && node.isNotBlank()) readNodeSize(node) else cachedNodeSize
         if (liveSize > 0) cachedNodeSize = liveSize
 
-        val batch = Shell.cmd(
+        val batch = RootShell.cmd(
             """
             echo "===STATE==="
             cat $DATA_DIR/state.prop 2>/dev/null
@@ -457,7 +464,7 @@ class RootEngine(private val context: Context) {
             done
             echo "${'$'}_at"
             echo "===LOG==="
-            tail -n 200 $DATA_DIR/logs/studio.log 2>/dev/null
+            tail -n 400 $DATA_DIR/logs/studio.log 2>/dev/null
             """.trimIndent()
         ).exec()
 
@@ -608,7 +615,7 @@ class RootEngine(private val context: Context) {
             val jpgStage = newStageFile("prev_${entry.id}", ".jpg")
             val pngStage = newStageFile("prev_${entry.id}", ".png")
             try {
-                val res = Shell.cmd(
+                val res = RootShell.cmd(
                     """
                     if [ -f $DATA_DIR/previews/${entry.id}.jpg ]; then
                       cat $DATA_DIR/previews/${entry.id}.jpg > ${shQuote(jpgStage.absolutePath)}
@@ -663,7 +670,7 @@ class RootEngine(private val context: Context) {
         val bmp: Bitmap? = if (!cachedDemoMode) {
             val stage = newStageFile("aprev_${anim.id}", ".jpg")
             try {
-                val ok = Shell.cmd(
+                val ok = RootShell.cmd(
                     "if [ -f $DATA_DIR/anims/${anim.id}/preview.jpg ]; then cat $DATA_DIR/anims/${anim.id}/preview.jpg > ${shQuote(stage.absolutePath)}; fi"
                 ).exec().isSuccess && stage.length() > 0L
                 if (ok) BitmapFactory.decodeFile(stage.absolutePath) else null
@@ -864,7 +871,7 @@ class RootEngine(private val context: Context) {
                 // Write strictly validated image ONLY to logo partition
                 onStep("write", StepStatus.Running, "Writing to $node", 0.72f)
                 appendRootLog("flash: writing $builtSha to $node (was $beforeSha)")
-                val writeRes = Shell.cmd(
+                val writeRes = RootShell.cmd(
                     "dd if=${shQuote(cachedBuildPath)} of=${shQuote(node)} bs=${LogoFormat.BLOCK} count=${LogoFormat.IMAGE_BLOCKS} conv=fsync 2>>$DATA_DIR/logs/studio.log",
                     "sync",
                     "blockdev --flushbufs ${shQuote(node)} 2>/dev/null || true"
@@ -902,7 +909,7 @@ class RootEngine(private val context: Context) {
                 appendRootLog("flash: VERIFY FAILED, read back $readbackSha, restoring original")
                 val origPath = "$DATA_DIR/backup/logo_original.img"
                 val backupSha = getBackupShaFromRoot()
-                Shell.cmd(
+                RootShell.cmd(
                     "dd if=${shQuote(origPath)} of=${shQuote(node)} bs=${LogoFormat.BLOCK} count=${LogoFormat.IMAGE_BLOCKS} conv=fsync 2>>$DATA_DIR/logs/studio.log",
                     "sync",
                     "blockdev --flushbufs ${shQuote(node)} 2>/dev/null || true"
@@ -987,7 +994,7 @@ class RootEngine(private val context: Context) {
                 }
 
                 appendRootLog("restore: writing original backup $expectedSha to $node")
-                Shell.cmd(
+                RootShell.cmd(
                     "dd if=${shQuote(origPath)} of=${shQuote(node)} bs=${LogoFormat.BLOCK} count=${LogoFormat.IMAGE_BLOCKS} conv=fsync 2>>$DATA_DIR/logs/studio.log",
                     "sync",
                     "blockdev --flushbufs ${shQuote(node)} 2>/dev/null || true"
@@ -1117,7 +1124,7 @@ class RootEngine(private val context: Context) {
 
             if (!cachedDemoMode) {
                 val animDir = "$DATA_DIR/anims/$id"
-                Shell.cmd("mkdir -p ${shQuote(animDir)}").exec()
+                RootShell.cmd("mkdir -p ${shQuote(animDir)}").exec()
                 copyLocalToRoot(build.zipFile, "$animDir/bootanimation.zip")
                 val prevStage = newStageFile("aprev_$id", ".jpg")
                 try {
@@ -1127,7 +1134,7 @@ class RootEngine(private val context: Context) {
                     prevStage.delete()
                 }
                 writeTextToRoot(meta, "$animDir/meta.prop")
-                Shell.cmd(
+                RootShell.cmd(
                     "chmod 644 ${shQuote("$animDir/bootanimation.zip")} ${shQuote("$animDir/preview.jpg")} ${shQuote("$animDir/meta.prop")}",
                     "chcon u:object_r:system_file:s0 ${shQuote("$animDir/bootanimation.zip")} 2>/dev/null || true"
                 ).exec()
@@ -1160,8 +1167,8 @@ class RootEngine(private val context: Context) {
     suspend fun scanImportFolder(): List<ImportFolderFile> = withContext(Dispatchers.IO) {
         val results = ArrayList<ImportFolderFile>()
         if (!cachedDemoMode) {
-            Shell.cmd("mkdir -p $SD_DIR/import $SD_DIR/export $SD_DIR/backup 2>/dev/null || true").exec()
-            val listRes = Shell.cmd(
+            RootShell.cmd("mkdir -p $SD_DIR/import $SD_DIR/export $SD_DIR/backup 2>/dev/null || true").exec()
+            val listRes = RootShell.cmd(
                 """
                 for f in $SD_DIR/import/*; do
                   [ -f "${'$'}f" ] || continue
@@ -1401,7 +1408,7 @@ class RootEngine(private val context: Context) {
             require(!entry.current) { "This logo is currently active" }
 
             if (!cachedDemoMode) {
-                Shell.cmd(
+                RootShell.cmd(
                     "rm -f $DATA_DIR/entries/${entry.id}.prop $DATA_DIR/previews/${entry.id}.jpg $DATA_DIR/previews/${entry.id}.png"
                 ).exec()
                 gcRootSlots()
@@ -1422,21 +1429,20 @@ class RootEngine(private val context: Context) {
             require(validIdRegex.matches(anim.id)) { "Invalid animation id" }
             if (!cachedDemoMode) {
                 val animZip = "$DATA_DIR/anims/${anim.id}/bootanimation.zip"
-                val checkRes = Shell.cmd(
+                val checkRes = RootShell.cmd(
                     "[ -f ${shQuote(animZip)} ]",
                     "test \"$(sha256sum ${shQuote(animZip)} | cut -c1-64)\" = ${shQuote(anim.sha256)}"
                 ).exec()
                 require(checkRes.isSuccess) { "Animation file missing or fails hash check" }
 
-                installBootScript()
-
-                Shell.cmd(
+                RootShell.cmd(
                     "chcon u:object_r:system_file:s0 ${shQuote(animZip)} 2>/dev/null || true",
                     "chmod 644 ${shQuote(animZip)}",
                     "echo 0 > $DATA_DIR/anims/boot_count"
                 ).exec()
                 setRootState("bootanim_active", anim.id)
-                appendRootLog("anim: ${anim.id} set as boot animation (next boot)")
+                appendRootLog("anim: ${anim.id} (${anim.name}) set as boot animation (next boot)")
+                rebuildActiveZip("animation applied")
             } else {
                 val animZip = File(demoRootDir, "anims/${anim.id}/bootanimation.zip")
                 require(animZip.exists()) { "Animation file missing" }
@@ -1450,20 +1456,20 @@ class RootEngine(private val context: Context) {
 
     private fun installBootScript() {
         writeTextToRoot(BootScript.text, BootScript.PATH)
-        val ready = Shell.cmd("chmod 755 ${BootScript.PATH}", "[ -x ${BootScript.PATH} ]").exec()
+        val ready = RootShell.cmd("chmod 755 ${BootScript.PATH}", "[ -x ${BootScript.PATH} ]").exec()
         check(ready.isSuccess) { "Could not set the animation up for startup" }
     }
 
     private fun removeBootScript() {
-        Shell.cmd("rm -f ${BootScript.PATH}").exec()
+        RootShell.cmd("rm -f ${BootScript.PATH}").exec()
     }
 
     suspend fun turnOffBootAnim() = withContext(Dispatchers.IO) {
         flashMutex.withLock {
             if (!cachedDemoMode) {
                 setRootState("bootanim_active", "")
-                removeBootScript()
                 appendRootLog("anim: boot animation reset to ROM default")
+                rebuildActiveZip("animation turned off")
             } else {
                 val state = readPropFile(File(demoRootDir, "state.prop")).toMutableMap()
                 state["bootanim_active"] = ""
@@ -1477,7 +1483,7 @@ class RootEngine(private val context: Context) {
         val clean = sanitizeName(newName)
         if (!cachedDemoMode) {
             val metaPath = "$DATA_DIR/anims/$animId/meta.prop"
-            val current = Shell.cmd("cat ${shQuote(metaPath)}").exec().out.joinToString("\n")
+            val current = RootShell.cmd("cat ${shQuote(metaPath)}").exec().out.joinToString("\n")
             val props = parseProp(current).toMutableMap()
             props["name"] = clean
             writeTextToRoot(serializeProp(props), metaPath)
@@ -1495,7 +1501,7 @@ class RootEngine(private val context: Context) {
             require(validIdRegex.matches(anim.id)) { "Invalid animation id" }
             require(!anim.active) { "Turn this animation off before deleting it" }
             if (!cachedDemoMode) {
-                Shell.cmd("rm -rf $DATA_DIR/anims/${anim.id}").exec()
+                RootShell.cmd("rm -rf $DATA_DIR/anims/${anim.id}").exec()
                 appendRootLog("anim: deleted ${anim.id}")
             } else {
                 File(demoRootDir, "anims/${anim.id}").deleteRecursively()
@@ -1573,7 +1579,7 @@ class RootEngine(private val context: Context) {
         }
 
         val stringsBin = if (cachedBusybox.isNotBlank()) "${shQuote(cachedBusybox)} strings" else "strings"
-        val res = Shell.cmd(
+        val res = RootShell.cmd(
             """
             echo "FP=$(getprop ro.vendor.build.fingerprint 2>/dev/null)"
             for p in xbl abl tz aop hyp modem keymaster; do
@@ -1603,18 +1609,460 @@ class RootEngine(private val context: Context) {
     }
 
     suspend fun readStudioLog(): String = withContext(Dispatchers.IO) {
+        StudioLog.flushNow()
         if (!cachedDemoMode) {
-            Shell.cmd("tail -n 200 $DATA_DIR/logs/studio.log 2>/dev/null").exec().out.joinToString("\n")
+            Shell.cmd("tail -n 1500 ${StudioLog.ROOT_LOG_PATH} 2>/dev/null").exec().out.joinToString("\n")
         } else {
             val f = File(demoRootDir, "logs/studio.log")
             if (f.exists()) f.readLines().takeLast(200).joinToString("\n") else ""
         }
     }
 
+    private val rebooting = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * One clean reboot. The old `svc power reboot || reboot` could fire the second command when the
+     * system killed `svc` mid-shutdown, so only one is ever sent now, and a second tap is ignored.
+     */
     suspend fun rebootDevice(): Boolean = withContext(Dispatchers.IO) {
         if (!cachedRootAvailable) return@withContext false
-        val res = Shell.cmd("svc power reboot || reboot").exec()
+        if (!rebooting.compareAndSet(false, true)) {
+            StudioLog.w("power", "reboot already requested; ignoring the repeat")
+            return@withContext true
+        }
+        StudioLog.i("power", "reboot requested by user; active zip: ${describeActiveForLog()}")
+        StudioLog.flushNow()
+        RootShell.cmd("sync").exec()
+        val res = RootShell.cmd(
+            "if command -v svc >/dev/null 2>&1; then svc power reboot >/dev/null 2>&1 & else setprop sys.powerctl reboot; fi"
+        ).exec()
+        if (!res.isSuccess) rebooting.set(false)
         res.isSuccess
+    }
+
+    // ------------------------------------------------------------------ boot sound, active zip, debugging
+
+    @Volatile private var startupLogged = false
+
+    private fun logStartupOnce() {
+        if (startupLogged) return
+        startupLogged = true
+        if (!cachedDemoMode) {
+            val previous = Shell.cmd("tail -n 400 ${StudioLog.ROOT_LOG_PATH} 2>/dev/null").exec().out
+            StudioLog.seedTail(previous)
+        }
+        StudioLog.i(
+            "app",
+            "==== app started: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) on ${Build.MANUFACTURER} ${Build.MODEL} " +
+                "(${Build.DEVICE}), Android ${Build.VERSION.RELEASE} / SDK ${Build.VERSION.SDK_INT}, ROM ${Build.DISPLAY}; " +
+                "root: $cachedRootProvider; mode: ${if (cachedDemoMode) "demo" else "root"}; logo node: ${cachedNode.ifBlank { "none" }}",
+        )
+    }
+
+    private fun rootState(): Map<String, String> =
+        parseProp(RootShell.cmd("cat $DATA_DIR/state.prop 2>/dev/null").exec().out.joinToString("\n"))
+
+    /**
+     * Runs on every app start with root: keeps a copy of the ROM's own boot animation (needed for a
+     * sound without a custom animation), replaces a boot script from an older version, and builds the
+     * active zip for setups made before it existed.
+     */
+    private fun maintainBootSetup() {
+        captureStockZipIfClean()
+        val state = rootState()
+        val wanted = state["bootanim_active"].orEmpty().isNotBlank() || state["bootsound_active"].orEmpty().isNotBlank()
+        val head = RootShell.cmd("head -n 2 ${BootScript.PATH} 2>/dev/null").exec().out.joinToString("\n")
+        val hasActive = RootShell.cmd("[ -s $DATA_DIR/active/bootanimation.zip ]").exec().isSuccess
+        when {
+            wanted && !hasActive -> rebuildActiveZip("update: building the zip the phone boots with")
+            wanted && !head.contains("boot script v${BootScript.VERSION}") -> {
+                installBootScript()
+                StudioLog.i("boot", "replaced an older boot script with v${BootScript.VERSION}")
+            }
+            !wanted && head.isNotBlank() -> {
+                removeBootScript()
+                StudioLog.i("boot", "removed a boot script with nothing to mount")
+            }
+        }
+        val count = RootShell.cmd("cat $DATA_DIR/anims/boot_count 2>/dev/null").exec().out.firstOrNull()?.trim()?.toIntOrNull() ?: 0
+        if (count > 0) StudioLog.w("boot", "boot counter is $count at app start (should be 0 after a finished boot)")
+    }
+
+    /** Copies the ROM's boot animation while nothing is mounted over it. Returns its path, or null. */
+    private fun captureStockZipIfClean(): String? {
+        val res = RootShell.cmd(
+            """
+            src=""; mounted=0
+            for t in /product/media/bootanimation.zip /system/media/bootanimation.zip /oem/media/bootanimation.zip; do
+              [ -f "${'$'}t" ] || continue
+              if grep -q " ${'$'}t " /proc/self/mountinfo; then mounted=1; else src="${'$'}t"; fi
+              break
+            done
+            S=$DATA_DIR/stock/bootanimation.zip
+            mkdir -p $DATA_DIR/stock
+            if [ -n "${'$'}src" ]; then
+              if [ ! -f "${'$'}S" ] || [ "${'$'}(stat -c %s "${'$'}src")" != "${'$'}(stat -c %s "${'$'}S")" ]; then
+                cp -f "${'$'}src" "${'$'}S.tmp" && mv -f "${'$'}S.tmp" "${'$'}S" && echo "COPIED=1"
+              fi
+              echo "${'$'}src" > $DATA_DIR/stock/source.txt
+            fi
+            echo "SRC=${'$'}src"
+            echo "MOUNTED=${'$'}mounted"
+            [ -s "${'$'}S" ] && echo "HAVE=1"
+            """.trimIndent()
+        ).exec()
+        val map = parseProp(res.out.joinToString("\n"))
+        if (map["COPIED"] == "1") StudioLog.i("boot", "saved a copy of the ROM's boot animation from ${map["SRC"]}")
+        return if (map["HAVE"] == "1") "$DATA_DIR/stock/bootanimation.zip" else null
+    }
+
+    /**
+     * Builds `active/bootanimation.zip`, the one file the boot script mounts: the chosen animation (or
+     * the ROM's own) plus the chosen sound as `audio.wav` in its first part. With neither chosen, it
+     * removes the script so the ROM default plays.
+     */
+    private fun rebuildActiveZip(reason: String) {
+        val state = rootState()
+        val animId = state["bootanim_active"].orEmpty().takeIf { validIdRegex.matches(it) }
+        val soundId = state["bootsound_active"].orEmpty()
+        val soundPath = "$DATA_DIR/sound/bootaudio.wav"
+        val hasSound = soundId.isNotBlank() && RootShell.cmd("[ -s $soundPath ]").exec().isSuccess
+        val active = "$DATA_DIR/active/bootanimation.zip"
+
+        if (animId == null && !hasSound) {
+            RootShell.cmd("rm -f $active $DATA_DIR/active/info.prop").exec()
+            removeBootScript()
+            StudioLog.i("boot", "$reason: nothing custom is set, boot script removed, the ROM default plays")
+            return
+        }
+        val source = if (animId != null) {
+            "$DATA_DIR/anims/$animId/bootanimation.zip"
+        } else {
+            captureStockZipIfClean() ?: error(
+                "Couldn't read the ROM's own boot animation while a custom one is mounted. " +
+                    "Restart once with the custom animation off, then set the sound again.",
+            )
+        }
+        check(RootShell.cmd("[ -s ${shQuote(source)} ]").exec().isSuccess) { "Boot animation file missing: $source" }
+
+        if (!hasSound) {
+            val res = RootShell.cmd(
+                "mkdir -p $DATA_DIR/active",
+                "cp -f ${shQuote(source)} $active.tmp && mv -f $active.tmp $active",
+            ).exec()
+            check(res.isSuccess) { "Could not prepare the boot animation: ${res.err.joinToString(" ")}" }
+        } else {
+            val srcLocal = newStageFile("active_src", ".zip")
+            val wavLocal = newStageFile("active_snd", ".wav")
+            val outLocal = newStageFile("active_out", ".zip")
+            try {
+                copyRootToLocal(source, srcLocal)
+                copyRootToLocal(soundPath, wavLocal)
+                val result = BootZipComposer.compose(srcLocal, wavLocal.readBytes(), outLocal)
+                copyLocalToRoot(outLocal, active)
+                StudioLog.i(
+                    "sound",
+                    "attached $soundId as ${result.partFolder}/audio.wav (${wavLocal.length() / 1024} KB) to " +
+                        "${if (animId != null) "animation $animId" else "the ROM animation"}; " +
+                        "${result.entries} files copied, ${result.droppedAudio} old audio.wav dropped",
+                )
+            } finally {
+                srcLocal.delete(); wavLocal.delete(); outLocal.delete()
+            }
+            val play = RootShell.cmd("getprop persist.sys.bootanim.play_sound").exec().out.firstOrNull()?.trim().orEmpty()
+            if (play == "0" || play == "false") {
+                RootShell.cmd("setprop persist.sys.bootanim.play_sound 1").exec()
+                StudioLog.w("sound", "persist.sys.bootanim.play_sound was '$play' (boot sounds muted); set it to 1")
+            }
+        }
+
+        val info = RootShell.cmd(
+            "chcon u:object_r:system_file:s0 $active 2>/dev/null || true",
+            "chmod 644 $active",
+            "echo SIZE=$(stat -c %s $active)",
+            "echo SHA=$(sha256sum $active | cut -c1-64)",
+        ).exec().out.joinToString("\n").let(::parseProp)
+        writeTextToRoot(
+            serializeProp(
+                mapOf(
+                    "anim" to (animId ?: "stock"),
+                    "sound" to (if (hasSound) soundId else ""),
+                    "source" to source,
+                    "size" to info["SIZE"].orEmpty(),
+                    "sha256" to info["SHA"].orEmpty(),
+                    "built" to SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date()),
+                ),
+            ),
+            "$DATA_DIR/active/info.prop",
+        )
+        installBootScript()
+        RootShell.cmd("echo 0 > $DATA_DIR/anims/boot_count").exec()
+        StudioLog.i(
+            "boot",
+            "$reason: active zip ready (anim=${animId ?: "stock"}, sound=${if (hasSound) soundId else "none"}, " +
+                "${info["SIZE"]} bytes, sha ${info["SHA"].orEmpty().take(12)}); boot script v${BootScript.VERSION} installed",
+        )
+    }
+
+    /**
+     * Sets the sound played at startup ([wav] is 16-bit PCM WAV), or turns it off with null. It plays
+     * from the next boot, with the custom animation or with the ROM's own.
+     */
+    suspend fun setBootSound(wav: ByteArray?, soundId: String) = withContext(Dispatchers.IO) {
+        flashMutex.withLock {
+            val id = soundId.filter { it.isLetterOrDigit() || it == '_' }.take(64)
+            if (cachedDemoMode) {
+                val file = File(demoRootDir, "state.prop")
+                val props = readPropFile(file).toMutableMap()
+                props["bootsound_active"] = if (wav != null) id else ""
+                writePropFile(file, props)
+                appendDemoLog("demo sound: ${if (wav != null) "$id marked active" else "turned off"}")
+                return@withLock
+            }
+            if (wav != null) {
+                val stage = newStageFile("bootaudio", ".wav")
+                try {
+                    stage.writeBytes(wav)
+                    copyLocalToRoot(stage, "$DATA_DIR/sound/bootaudio.wav")
+                } finally {
+                    stage.delete()
+                }
+                setRootState("bootsound_active", id)
+            } else {
+                RootShell.cmd("rm -f $DATA_DIR/sound/bootaudio.wav").exec()
+                setRootState("bootsound_active", "")
+            }
+            rebuildActiveZip(if (wav != null) "boot sound set to $id" else "boot sound turned off")
+        }
+    }
+
+    private fun describeActiveForLog(): String =
+        RootShell.cmd("cat $DATA_DIR/active/info.prop 2>/dev/null").exec().out
+            .filter { it.isNotBlank() }.joinToString(", ").ifBlank { "none (ROM default)" }
+
+    /**
+     * The debugger: checks every piece the custom boot animation and sound depend on and says in
+     * plain words what is wrong. The report is also saved next to the log.
+     */
+    suspend fun runDiagnostics(): String = withContext(Dispatchers.IO) {
+        StudioLog.i("debug", "diagnostics started")
+        StudioLog.flushNow()
+        val report = if (cachedDemoMode) {
+            "Demo mode: no root, or not a Redmi Note 10 Pro. Nothing on the phone can be checked.\n" +
+                "Root provider: $cachedRootProvider"
+        } else {
+            buildDiagnostics()
+        }
+        val problems = report.lines().count { it.startsWith("!! ") }
+        StudioLog.i("debug", "diagnostics finished: $problems problem(s) found")
+        if (!cachedDemoMode) {
+            val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+            runCatching { writeTextToRoot(report, "$DATA_DIR/logs/diagnostics_$ts.txt") }
+            RootShell.cmd("ls -1t $DATA_DIR/logs/diagnostics_*.txt 2>/dev/null | tail -n +6 | while read -r f; do rm -f \"${'$'}f\"; done").exec()
+        }
+        report
+    }
+
+    private fun buildDiagnostics(): String {
+        val sh = RootShell.cmd(
+            """
+            p() { echo "${'$'}1=${'$'}(getprop ${'$'}1)"; }
+            echo "===DEVICE==="
+            p ro.product.device; p ro.product.model; p ro.build.fingerprint; p ro.build.display.id; p ro.build.version.release
+            p ro.miui.ui.version.name; p ro.mi.os.version.name; p ro.crdroid.version; p ro.lineage.version
+            echo "selinux=$(getenforce 2>/dev/null)"; echo "uptime_s=$(cut -d' ' -f1 /proc/uptime)"
+            echo "===BOOT==="
+            p ro.boot.bootreason; p sys.boot.reason; p sys.boot.reason.last; p persist.sys.boot.reason
+            echo "reason_history=$(getprop persist.sys.boot.reason.history | head -n 5 | tr '\n' ' ')"
+            p sys.boot_completed; p init.svc.bootanim; p service.bootanim.exit; p ro.boottime.bootanim
+            p persist.sys.bootanim.play_sound; p debug.sf.nobootanimation; p persist.sys.disable_bootanim
+            echo "===STATE==="
+            cat $DATA_DIR/state.prop 2>/dev/null
+            echo "===ACTIVE==="
+            cat $DATA_DIR/active/info.prop 2>/dev/null
+            ls -lZ $DATA_DIR/active/bootanimation.zip 2>&1
+            echo "live_sha=$(sha256sum $DATA_DIR/active/bootanimation.zip 2>/dev/null | cut -c1-64)"
+            echo "boot_count=$(cat $DATA_DIR/anims/boot_count 2>/dev/null)"
+            echo "last_boot=$(head -n 1 $DATA_DIR/anims/last_boot.txt 2>/dev/null)"
+            echo "===SCRIPT==="
+            ls -lZ ${BootScript.PATH} 2>&1
+            head -n 2 ${BootScript.PATH} 2>/dev/null | tail -n 1
+            ls -l /data/adb/post-fs-data.d 2>&1 | head -n 20
+            echo "===TARGETS==="
+            for t in ${BootScript.TARGETS.joinToString(" ")}; do
+              [ -e "${'$'}t" ] || continue
+              m=no; grep -q " ${'$'}t " /proc/self/mountinfo && m=yes
+              echo "${'$'}t exists=yes mounted=${'$'}m size=$(stat -c %s "${'$'}t" 2>/dev/null) sha=$(sha256sum "${'$'}t" 2>/dev/null | cut -c1-12)"
+            done
+            echo "===BOOTS==="
+            ls -1 ${StudioLog.BOOT_DIAG_DIR} 2>/dev/null | tail -n 6
+            L=$(ls -1d ${StudioLog.BOOT_DIAG_DIR}/*/ 2>/dev/null | sort | tail -n 1)
+            echo "===PSTORE==="
+            if [ -n "${'$'}L" ] && [ -d "${'$'}L/pstore" ]; then
+              for f in "${'$'}L"/pstore/*; do
+                echo "--- ${'$'}(basename "${'$'}f") (last kernel lines before the previous boot ended)"
+                grep -iE 'panic|watchdog|reboot|restart|shutdown|power.?off|oops|bug:|thermal|ocp|undervolt' "${'$'}f" 2>/dev/null | tail -n 25
+                tail -n 8 "${'$'}f" 2>/dev/null
+              done
+            fi
+            echo "===ANIMLOG==="
+            logcat -d -b main,system,crash 2>/dev/null | grep -iE 'bootanim|BootAnimation|audioplay' | tail -n 40
+            echo "===DENIALS==="
+            dmesg 2>/dev/null | grep 'avc: *denied' | grep -iE 'bootanim|sweet_logo' | tail -n 15
+            echo "===BOOTLOG==="
+            grep -E ' [A-Z]/boot ' ${StudioLog.ROOT_LOG_PATH} 2>/dev/null | tail -n 30
+            """.trimIndent()
+        ).exec()
+        val sec = parseSections(sh.out)
+        val boot = parseProp(sec["BOOT"].orEmpty())
+        val state = parseProp(sec["STATE"].orEmpty())
+        val active = parseProp(sec["ACTIVE"].orEmpty())
+        val targets = sec["TARGETS"].orEmpty().lines().filter { it.isNotBlank() }
+        val problems = ArrayList<String>()
+        val notes = ArrayList<String>()
+
+        val animId = state["bootanim_active"].orEmpty()
+        val soundId = state["bootsound_active"].orEmpty()
+        val wanted = animId.isNotBlank() || soundId.isNotBlank()
+        val scriptText = sec["SCRIPT"].orEmpty()
+        if (wanted && !scriptText.contains(BootScript.PATH.substringAfterLast('/'))) problems += "Boot script is missing: nothing will be mounted at startup. Apply the animation again."
+        if (wanted && scriptText.contains(BootScript.PATH) && !scriptText.contains("boot script v${BootScript.VERSION}")) problems += "Boot script is an old version. Open the app once with root to update it."
+        if (wanted && scriptText.contains(BootScript.PATH) && !Regex("-rwx").containsMatchIn(scriptText)) problems += "Boot script is not executable, so KernelSU/Magisk won't run it."
+        if (wanted && active["sha256"].isNullOrBlank()) problems += "The active zip has not been built."
+        val liveSha = Regex("live_sha=([0-9a-f]{64})").find(sec["ACTIVE"].orEmpty())?.groupValues?.get(1)
+        if (liveSha != null && active["sha256"].orEmpty().isNotBlank() && liveSha != active["sha256"]) problems += "Active zip changed after it was built (hash mismatch)."
+        val count = Regex("boot_count=(\\d+)").find(sec["ACTIVE"].orEmpty())?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        if (count > 0 && boot["sys.boot_completed"] == "1") problems += "Boot counter is $count after a finished boot: the boot script's background step didn't run."
+        if (wanted && boot["sys.boot_completed"] == "1" && targets.none { it.contains("mounted=yes") }) {
+            problems += "Nothing is mounted over the ROM's boot animation right now, so this boot used the ROM default. See the boot lines below for why."
+        }
+        if (targets.isEmpty()) problems += "No boot animation file found at any known path; this ROM keeps it somewhere else."
+        val reason = boot["ro.boot.bootreason"].orEmpty()
+        if (reason.isNotBlank() && !reason.equals("reboot", true) && !reason.equals("normal", true) && !reason.startsWith("reboot,", true)) {
+            notes += "This boot's reason is '$reason' (not a normal reboot). The kernel log of the boot before it is under PSTORE below."
+        }
+        if (soundId.isNotBlank() && (boot["persist.sys.bootanim.play_sound"] == "0" || boot["persist.sys.bootanim.play_sound"] == "false")) {
+            problems += "persist.sys.bootanim.play_sound is off: the ROM mutes boot sounds."
+        }
+        val exit = boot["service.bootanim.exit"].orEmpty()
+        if (boot["init.svc.bootanim"] == "restarting") problems += "bootanim keeps restarting: it is crashing on the zip."
+        if (sec["DENIALS"].orEmpty().isNotBlank()) problems += "SELinux denied the boot animation something (see DENIALS)."
+
+        // Check the zip itself the way the boot animation reads it.
+        val zipReport = StringBuilder()
+        if (active["sha256"].orEmpty().isNotBlank()) {
+            val local = newStageFile("diag_active", ".zip")
+            try {
+                copyRootToLocal("$DATA_DIR/active/bootanimation.zip", local)
+                java.util.zip.ZipFile(local).use { zip ->
+                    val entries = zip.entries().toList().filter { !it.isDirectory }
+                    val compressed = entries.count { it.method != ZipEntry.STORED }
+                    val desc = zip.getEntry("desc.txt")?.let { e -> zip.getInputStream(e).use { it.readBytes().toString(Charsets.UTF_8) } }
+                    val audio = entries.filter { it.name.endsWith("/audio.wav") }
+                    zipReport.appendLine("entries: ${entries.size}, compressed: $compressed, audio: ${audio.joinToString { it.name }.ifBlank { "none" }}")
+                    zipReport.appendLine("desc.txt: ${desc?.lines()?.filter { it.isNotBlank() }?.take(6)?.joinToString(" | ") ?: "MISSING"}")
+                    if (desc == null) problems += "Active zip has no desc.txt; the boot animation will fall back to the default."
+                    if (compressed > 0) problems += "$compressed file(s) in the active zip are compressed; the boot animation needs them stored."
+                    if (soundId.isNotBlank() && audio.isEmpty()) problems += "A boot sound is set but the active zip has no audio.wav."
+                    audio.forEach { e ->
+                        val head = zip.getInputStream(e).use { it.readNBytes(dev.sweetlogostudio.app.core.codec.WavFormat.HEADER_BYTES) }
+                        val wav = dev.sweetlogostudio.app.core.codec.WavFormat.parse(head)
+                        if (wav == null) problems += "${e.name} is not a 16-bit PCM WAV the boot animation can play."
+                        else zipReport.appendLine("${e.name}: ${wav.first} Hz, ${wav.second} ch, ${wav.third / 1024} KB")
+                    }
+                    val folder = desc?.let { BootZipComposer.firstPartFolder(it) }
+                    if (folder != null && entries.none { it.name.startsWith("$folder/") && !it.name.endsWith(".wav") && !it.name.endsWith(".txt") }) {
+                        problems += "The first part ($folder) has no frames."
+                    }
+                }
+            } catch (e: Exception) {
+                problems += "Active zip can't be read: ${e.message}"
+            } finally {
+                local.delete()
+            }
+        }
+
+        return buildString {
+            appendLine("Sweet Logo Studio diagnostics — ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())}")
+            appendLine("App ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}); root: $cachedRootProvider; logo node: ${cachedNode.ifBlank { "none" }}")
+            appendLine("Log file: ${StudioLog.ROOT_LOG_PATH} (copy: ${StudioLog.SD_LOG_PATH})")
+            appendLine()
+            if (problems.isEmpty()) appendLine("No problems found.") else problems.forEach { appendLine("!! $it") }
+            notes.forEach { appendLine("-- $it") }
+            if (exit.isNotBlank()) appendLine("-- bootanim exit flag: $exit")
+            appendLine()
+            listOf("DEVICE", "BOOT", "STATE", "ACTIVE").forEach { name ->
+                appendLine("[$name]"); appendLine(sec[name].orEmpty().trim()); appendLine()
+            }
+            appendLine("[ACTIVE ZIP]"); appendLine(zipReport.toString().trim().ifBlank { "none" }); appendLine()
+            listOf("SCRIPT", "TARGETS", "BOOTS", "PSTORE", "ANIMLOG", "DENIALS", "BOOTLOG").forEach { name ->
+                appendLine("[$name]"); appendLine(sec[name].orEmpty().trim().ifBlank { "none" }); appendLine()
+            }
+        }
+    }
+
+    /**
+     * Packs everything needed to troubleshoot into one zip on the SD card: the log, the saved boot
+     * records, a fresh diagnostics report, logcat, dmesg and getprop. Returns its path.
+     */
+    suspend fun exportDebugBundle(): String = withContext(Dispatchers.IO) {
+        val report = runDiagnostics()
+        val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val name = "sls_debug_$ts.zip"
+        val dir = File(stageDir, "debug_$ts").apply { mkdirs() }
+        val zipFile = newStageFile("debug", ".zip")
+        try {
+            File(dir, "diagnostics.txt").writeText(report)
+            if (!cachedDemoMode) {
+                val q = shQuote(dir.absolutePath)
+                RootShell.cmd(
+                    "cp -f $DATA_DIR/logs/studio.log $DATA_DIR/logs/studio.log.1 $q/ 2>/dev/null",
+                    "cp -rf ${StudioLog.BOOT_DIAG_DIR} $q/boots 2>/dev/null",
+                    "cp -f $DATA_DIR/state.prop $q/state.prop 2>/dev/null",
+                    "cp -f $DATA_DIR/active/info.prop $q/active_info.prop 2>/dev/null",
+                    "cp -f ${BootScript.PATH} $q/boot_script.sh 2>/dev/null",
+                    "logcat -d -v threadtime -t 6000 > $q/logcat_now.txt 2>/dev/null",
+                    "dmesg > $q/dmesg_now.txt 2>/dev/null",
+                    "getprop > $q/getprop.txt 2>/dev/null",
+                    "cat /proc/mounts > $q/mounts.txt 2>/dev/null",
+                    "chmod -R a+rwX $q",
+                ).exec()
+            } else {
+                File(demoRootDir, "logs/studio.log").takeIf { it.exists() }?.copyTo(File(dir, "studio.log"), overwrite = true)
+            }
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFile))).use { zos ->
+                dir.walkTopDown().filter { it.isFile }.forEach { f ->
+                    zos.putNextEntry(ZipEntry("sls_debug_$ts/" + f.relativeTo(dir).path))
+                    FileInputStream(f).use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
+            }
+            val path = if (!cachedDemoMode) {
+                val target = "$SD_DIR/debug/$name"
+                val res = RootShell.cmd("mkdir -p $SD_DIR/debug", "cp -f ${shQuote(zipFile.absolutePath)} ${shQuote(target)}").exec()
+                check(res.isSuccess) { "Could not write $target" }
+                target
+            } else {
+                writeExportFile(zipFile, name, null)
+            }
+            StudioLog.i("debug", "debug bundle exported: $path (${zipFile.length() / 1024} KB)")
+            path
+        } finally {
+            if (!cachedDemoMode) RootShell.cmd("rm -rf ${shQuote(dir.absolutePath)}").exec() else dir.deleteRecursively()
+            zipFile.delete()
+        }
+    }
+
+    /** Starts a fresh log; the old one is kept as studio.log.1. */
+    suspend fun clearStudioLog() = withContext(Dispatchers.IO) {
+        StudioLog.flushNow()
+        if (!cachedDemoMode) {
+            Shell.cmd("mv -f ${StudioLog.ROOT_LOG_PATH} ${StudioLog.ROOT_LOG_PATH}.1 2>/dev/null").exec()
+        } else {
+            File(demoRootDir, "logs/studio.log").delete()
+        }
+        StudioLog.clearTail()
+        StudioLog.i("debug", "log cleared by user (previous log kept as studio.log.1)")
     }
 
     // ------------------------------------------------------------------ private helpers
@@ -1782,8 +2230,8 @@ class RootEngine(private val context: Context) {
     private fun writeExportFile(stageFile: File, fileName: String, shaSidecar: String?): String {
         if (!cachedDemoMode) {
             val targetPath = "$SD_DIR/export/$fileName"
-            Shell.cmd("mkdir -p $SD_DIR/export 2>/dev/null || true").exec()
-            val copyRes = Shell.cmd("cp -f ${shQuote(stageFile.absolutePath)} ${shQuote(targetPath)}").exec()
+            RootShell.cmd("mkdir -p $SD_DIR/export 2>/dev/null || true").exec()
+            val copyRes = RootShell.cmd("cp -f ${shQuote(stageFile.absolutePath)} ${shQuote(targetPath)}").exec()
             if (copyRes.isSuccess) {
                 if (shaSidecar != null) {
                     writeTextToRoot(shaSidecar, "$targetPath.sha256")
@@ -1829,7 +2277,7 @@ class RootEngine(private val context: Context) {
 
     private fun findEntrySlots(entryId: String): List<String> {
         val text = if (!cachedDemoMode) {
-            val res = Shell.cmd("cat $DATA_DIR/entries/$entryId.prop 2>/dev/null").exec()
+            val res = RootShell.cmd("cat $DATA_DIR/entries/$entryId.prop 2>/dev/null").exec()
             if (!res.isSuccess) return emptyList()
             res.out.joinToString("\n")
         } else {
@@ -1843,7 +2291,7 @@ class RootEngine(private val context: Context) {
     private fun findEntryIdBySlots(slots: List<String>): String? {
         val target = slots.joinToString(" ")
         return if (!cachedDemoMode) {
-            val res = Shell.cmd(
+            val res = RootShell.cmd(
                 "grep -Flx ${shQuote("slots=$target")} $DATA_DIR/entries/*.prop 2>/dev/null | head -n 1"
             ).exec()
             res.out.firstOrNull()?.trim()?.takeIf { it.isNotBlank() }?.let { File(it).nameWithoutExtension }
@@ -1859,7 +2307,7 @@ class RootEngine(private val context: Context) {
         if (!cachedDemoMode) {
             val stage = newStageFile("slot_$hash", ".bmp.gz")
             try {
-                val res = Shell.cmd(
+                val res = RootShell.cmd(
                     "if [ -f $DATA_DIR/slots/$hash.bmp.gz ]; then cat $DATA_DIR/slots/$hash.bmp.gz > ${shQuote(stage.absolutePath)}; fi"
                 ).exec()
                 if (res.isSuccess && stage.length() > 0L) {
@@ -1879,7 +2327,7 @@ class RootEngine(private val context: Context) {
 
     private fun storeSlotGzBytes(hash: String, gzBytes: ByteArray) {
         if (!cachedDemoMode) {
-            val exists = Shell.cmd("[ -f $DATA_DIR/slots/$hash.bmp.gz ]").exec().isSuccess
+            val exists = RootShell.cmd("[ -f $DATA_DIR/slots/$hash.bmp.gz ]").exec().isSuccess
             if (!exists) {
                 val stage = newStageFile("put_slot_$hash", ".bmp.gz")
                 try {
@@ -1912,7 +2360,7 @@ class RootEngine(private val context: Context) {
         val cleanVal = value.replace("\n", "")
         if (!cachedDemoMode) {
             val path = "$DATA_DIR/entries/$id.prop"
-            val raw = Shell.cmd("cat ${shQuote(path)}").exec().out.joinToString("\n")
+            val raw = RootShell.cmd("cat ${shQuote(path)}").exec().out.joinToString("\n")
             require(raw.isNotBlank()) { "Entry $id not found" }
             val props = parseProp(raw).toMutableMap()
             props[key] = cleanVal
@@ -1932,7 +2380,7 @@ class RootEngine(private val context: Context) {
             try {
                 stage.writeBytes(jpegBytes)
                 copyLocalToRoot(stage, "$DATA_DIR/previews/$id.jpg")
-                Shell.cmd("rm -f $DATA_DIR/previews/$id.png").exec()
+                RootShell.cmd("rm -f $DATA_DIR/previews/$id.png").exec()
             } finally {
                 stage.delete()
             }
@@ -1944,7 +2392,7 @@ class RootEngine(private val context: Context) {
     }
 
     private fun verifyRootBackupIntact(): Boolean {
-        val res = Shell.cmd(
+        val res = RootShell.cmd(
             """
             ORIG=$DATA_DIR/backup/logo_original.img
             [ -f "${'$'}ORIG" ] && [ -f "${'$'}ORIG.sha256" ] || exit 1
@@ -1957,13 +2405,13 @@ class RootEngine(private val context: Context) {
     }
 
     private fun getBackupShaFromRoot(): String {
-        return Shell.cmd("cut -c1-64 $DATA_DIR/backup/logo_original.img.sha256 2>/dev/null")
+        return RootShell.cmd("cut -c1-64 $DATA_DIR/backup/logo_original.img.sha256 2>/dev/null")
             .exec().out.firstOrNull()?.trim().orEmpty()
     }
 
     private fun readNodeSha(node: String): String {
         val qNode = shQuote(node)
-        val res = Shell.cmd(
+        val res = RootShell.cmd(
             """
             _got=$(dd if=$qNode bs=${LogoFormat.BLOCK} count=1 iflag=direct 2>/dev/null | wc -c)
             if [ "${'$'}_got" -eq ${LogoFormat.BLOCK} ]; then
@@ -1979,17 +2427,17 @@ class RootEngine(private val context: Context) {
     }
 
     private fun readNodeSize(node: String): Long {
-        return Shell.cmd("blockdev --getsize64 ${shQuote(node)} 2>/dev/null || echo 0")
+        return RootShell.cmd("blockdev --getsize64 ${shQuote(node)} 2>/dev/null || echo 0")
             .exec().out.firstOrNull()?.trim()?.toLongOrNull() ?: 0L
     }
 
     private fun getRootState(key: String): String {
-        val text = Shell.cmd("cat $DATA_DIR/state.prop 2>/dev/null").exec().out.joinToString("\n")
+        val text = RootShell.cmd("cat $DATA_DIR/state.prop 2>/dev/null").exec().out.joinToString("\n")
         return parseProp(text)[key].orEmpty()
     }
 
     private fun setRootState(key: String, value: String) {
-        val text = Shell.cmd("cat $DATA_DIR/state.prop 2>/dev/null").exec().out.joinToString("\n")
+        val text = RootShell.cmd("cat $DATA_DIR/state.prop 2>/dev/null").exec().out.joinToString("\n")
         val map = parseProp(text).toMutableMap()
         map[key] = value.replace("\n", "")
         writeRootStateMap(map)
@@ -2001,7 +2449,7 @@ class RootEngine(private val context: Context) {
 
     private fun recordRootEntryApplied(id: String, sha256: String, slot13: Slot13Default) {
         val path = "$DATA_DIR/entries/$id.prop"
-        val raw = Shell.cmd("cat ${shQuote(path)}").exec().out.joinToString("\n")
+        val raw = RootShell.cmd("cat ${shQuote(path)}").exec().out.joinToString("\n")
         if (raw.isBlank()) return
         val props = parseProp(raw).toMutableMap()
         val now = (System.currentTimeMillis() / 1000L).toString()
@@ -2024,13 +2472,13 @@ class RootEngine(private val context: Context) {
     }
 
     private fun pruneRootBuilds() {
-        Shell.cmd(
+        RootShell.cmd(
             "ls -t $DATA_DIR/builds/*.img 2>/dev/null | tail -n +${MAX_BUILDS + 1} | while read -r f; do rm -f \"${'$'}f\"; done"
         ).exec()
     }
 
     private fun gcRootSlots() {
-        Shell.cmd(
+        RootShell.cmd(
             """
             REFS=$(cat $DATA_DIR/entries/*.prop 2>/dev/null | sed -n 's/^slots=//p' | tr ' ' '\n' | sort -u)
             for s in $DATA_DIR/slots/*.bmp.gz; do
@@ -2055,22 +2503,39 @@ class RootEngine(private val context: Context) {
     }
 
     private fun appendLog(message: String) {
-        if (!cachedDemoMode) appendRootLog(message) else appendDemoLog(message)
+        StudioLog.i(if (cachedDemoMode) "demo" else "app", message)
     }
 
-    private fun appendRootLog(message: String) {
-        val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-        val line = "$ts [app] $message"
-        Shell.cmd(
-            "mkdir -p $DATA_DIR/logs",
-            "printf '%s\\n' ${shQuote(line)} >> $DATA_DIR/logs/studio.log"
-        ).exec()
+    private fun appendRootLog(message: String) = StudioLog.i("app", message)
+
+    private fun appendDemoLog(message: String) = StudioLog.i("demo", message)
+
+    /** Points the log at the file on the phone (root) or the demo folder, then writes what is queued. */
+    private fun installLogSink() {
+        val demo = cachedDemoMode || !cachedRootAvailable
+        StudioLog.sink = if (!demo) { batch -> writeLogBatchAsRoot(batch) } else { batch ->
+            val f = File(demoRootDir, "logs/studio.log").apply { parentFile?.mkdirs() }
+            if (f.length() > StudioLog.MAX_BYTES) f.renameTo(File(f.parentFile, "studio.log.1"))
+            f.appendText(batch.joinToString("\n", postfix = "\n"))
+        }
     }
 
-    private fun appendDemoLog(message: String) {
-        val ts = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
-        val logFile = File(demoRootDir, "logs/studio.log").apply { parentFile?.mkdirs() }
-        logFile.appendText("$ts [demo] $message\n")
+    /** Appends lines to the root log, rolls it over at 1 MB and refreshes the copy on the SD card. */
+    private fun writeLogBatchAsRoot(batch: List<String>) {
+        val stage = File(stageDir, "log_${System.nanoTime()}.txt")
+        try {
+            stage.writeText(batch.joinToString("\n", postfix = "\n"))
+            val l = StudioLog.ROOT_LOG_PATH
+            // Plain Shell, not RootShell: logging the log writes would loop.
+            Shell.cmd(
+                "mkdir -p $DATA_DIR/logs",
+                "[ \"$(stat -c %s $l 2>/dev/null || echo 0)\" -gt ${StudioLog.MAX_BYTES} ] && mv -f $l $l.1",
+                "cat ${shQuote(stage.absolutePath)} >> $l",
+                "mkdir -p $SD_DIR/logs 2>/dev/null && cp -f $l $SD_DIR/logs/studio.log 2>/dev/null",
+            ).exec()
+        } finally {
+            stage.delete()
+        }
     }
 
     private fun writeTextToRoot(content: String, rootPath: String) {
@@ -2114,7 +2579,7 @@ class RootEngine(private val context: Context) {
         val qSrc = shQuote(localSrc.absolutePath)
         val qDst = shQuote(rootDst)
         val qTmp = shQuote("$rootDst.tmp.${System.nanoTime()}")
-        val res = Shell.cmd(
+        val res = RootShell.cmd(
             "mkdir -p ${shQuote(File(rootDst).parent ?: "/")}",
             "cp -f $qSrc $qTmp && chmod 644 $qTmp && mv -f $qTmp $qDst"
         ).exec()
@@ -2126,7 +2591,7 @@ class RootEngine(private val context: Context) {
     private fun copyRootToLocal(rootSrc: String, localDst: File) {
         localDst.parentFile?.mkdirs()
         localDst.createNewFile()
-        val res = Shell.cmd(
+        val res = RootShell.cmd(
             "cat ${shQuote(rootSrc)} > ${shQuote(localDst.absolutePath)}"
         ).exec()
         if (!res.isSuccess) {

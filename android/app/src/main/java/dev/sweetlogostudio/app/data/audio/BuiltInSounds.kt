@@ -17,6 +17,7 @@ data class BuiltInSound(
     val author: String,
     val file: String,
     val durationMs: Long,
+    val category: SoundCategory = SoundCategory.Startup,
 )
 
 /**
@@ -35,6 +36,7 @@ fun parseBuiltInSounds(json: String): List<BuiltInSound> = runCatching {
             author = text("author") ?: return@mapNotNull null,
             file = file ?: return@mapNotNull null,
             durationMs = duration ?: return@mapNotNull null,
+            category = SoundCategory.fromKey(text("category")),
         )
     }
 }.getOrDefault(emptyList())

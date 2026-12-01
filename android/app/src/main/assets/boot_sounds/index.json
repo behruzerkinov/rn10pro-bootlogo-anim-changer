@@ -6,7 +6,8 @@
     "file": "macos.mp3",
     "durationMs": 3878,
     "sha256": "aa1ffcf0cd269fcab12e0d2182c440f3cc166f9941e72cf71eb8b6c0363a542d",
-    "source": "https://github.com/gxanshu/macos-bigsur-sound-theme-linux (sounds/mac-os-big-sur-startup.mp3; community repo, Big Sur chime)"
+    "source": "https://github.com/gxanshu/macos-bigsur-sound-theme-linux (sounds/mac-os-big-sur-startup.mp3; community repo, Big Sur chime)",
+    "category": "startup"
   },
   {
     "id": "builtin_windows11",
@@ -15,16 +16,8 @@
     "file": "windows11.wav",
     "durationMs": 3280,
     "sha256": "8dabd90c9ad1be80f3b67258da0b78d0dda6f4257d41a57427629c0837650a26",
-    "source": "This PC: imageres.dll.mun, WAVE resource 5080"
-  },
-  {
-    "id": "builtin_samsung_oth",
-    "title": "Samsung Galaxy",
-    "author": "Samsung",
-    "file": "samsung.ogg",
-    "durationMs": 9394,
-    "sha256": "548e0b9e8dac7df4322991131501f3e312f79a739e5fe9823796db86876244e4",
-    "source": "https://github.com/RandomPush/samsung_b7s_dump (system/system/media/audio/ui/Media_preview_Over_the_horizon.ogg; One UI 8, Android 16, F766BXXS5AYJ3). Over the Horizon, first 9.4 s with a fade-out; not a boot sound: this firmware ships none"
+    "source": "This PC: imageres.dll.mun, WAVE resource 5080",
+    "category": "startup"
   },
   {
     "id": "builtin_xiaomi",
@@ -33,7 +26,8 @@
     "file": "xiaomi.mp3",
     "durationMs": 4056,
     "sha256": "302225dd697fd9d4c879295c9bb20bf69a3e8955be1008fee7d561aca1cfe5b9",
-    "source": "https://github.com/Jagatg/dump_device_xiaomi_ice (system/media/cust_config/Poco/bootaudio.mp3)"
+    "source": "https://github.com/Jagatg/dump_device_xiaomi_ice (system/media/cust_config/Poco/bootaudio.mp3)",
+    "category": "startup"
   },
   {
     "id": "builtin_oppo",
@@ -42,7 +36,8 @@
     "file": "oppo.mp3",
     "durationMs": 5745,
     "sha256": "e0d3d29419f8cf4f80d96c93d69618fc4ced7a248fafb92742400998972e60ff",
-    "source": "https://github.com/el-vertedero/oppo_op5e8bl1_dump (my_stock/media/audio/ui/poweron.mp3; identical file in a realme dump)"
+    "source": "https://github.com/el-vertedero/oppo_op5e8bl1_dump (my_stock/media/audio/ui/poweron.mp3; identical file in a realme dump)",
+    "category": "startup"
   },
   {
     "id": "builtin_tecno",
@@ -51,7 +46,8 @@
     "file": "tecno.ogg",
     "durationMs": 5000,
     "sha256": "2c9ca685d3fd4e74d935387c9c04086a50f180024342fd8a2c5471e8c5f63e1e",
-    "source": "https://github.com/isus203/dump_tecno_TECNO-LE7 (product/media/audio/bootsound/Waltz.ogg)"
+    "source": "https://github.com/isus203/dump_tecno_TECNO-LE7 (product/media/audio/bootsound/Waltz.ogg)",
+    "category": "startup"
   },
   {
     "id": "builtin_motorola",
@@ -60,7 +56,8 @@
     "file": "motorola.wav",
     "durationMs": 4053,
     "sha256": "3032f7aff90efefecb2b99ba70ef8bcb7bc00fdfa7f39fb056ed7053b1e93e38",
-    "source": "https://github.com/leddaz-dump-stash/motorola_borag_dump (product/media/bootanimation.zip: part0/audio.wav)"
+    "source": "https://github.com/leddaz-dump-stash/motorola_borag_dump (product/media/bootanimation.zip: part0/audio.wav)",
+    "category": "startup"
   },
   {
     "id": "builtin_honor",
@@ -69,15 +66,527 @@
     "file": "honor.ogg",
     "durationMs": 4000,
     "sha256": "c85c868bed1023340df937793ca3fdb10d170a32a5e7ee5722fcbcdbc3e41f3d",
-    "source": "https://github.com/Jiovanni-dump/honor_mt6877_dump (system/system/media/audio/animationsounds/bootSound.ogg)"
+    "source": "https://github.com/Jiovanni-dump/honor_mt6877_dump (system/system/media/audio/animationsounds/bootSound.ogg)",
+    "category": "startup"
   },
   {
-    "id": "builtin_huawei",
-    "title": "Huawei",
-    "author": "Huawei",
-    "file": "huawei.ogg",
-    "durationMs": 6062,
-    "sha256": "9d7e7c17b9fa50ef8a9b90ecd1de34799aae909c54bd7bfdb859c67ec6c727be",
-    "source": "https://archive.org/details/bootanimation_202108 (bootSound.ogg; uploader says extracted from a Huawei P9 lite 2017)"
+    "id": "builtin_mech_gear_shift",
+    "title": "Gear Shift",
+    "author": "BMacZero",
+    "file": "mech_gear_shift.ogg",
+    "durationMs": 967,
+    "category": "mechanical",
+    "sha256": "a59ba91c38b555c9d3943f50845624ef46534f0ae551c77bb33fe8b1bd9e3512",
+    "source": "https://opengameart.org/content/mechanical-sounds (mechanical1.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_ratchet",
+    "title": "Ratchet",
+    "author": "BMacZero",
+    "file": "mech_ratchet.ogg",
+    "durationMs": 653,
+    "category": "mechanical",
+    "sha256": "28ff4031ba7e5e8b227d673e8053a37e5999515f91e6dc34332a5d6c6cfb0ecb",
+    "source": "https://opengameart.org/content/mechanical-sounds (mechanical2.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_metal_clank",
+    "title": "Metal Clank",
+    "author": "BMacZero",
+    "file": "mech_metal_clank.ogg",
+    "durationMs": 723,
+    "category": "mechanical",
+    "sha256": "5e3e7f7d013424cf3aacfec6622dfa136e0cce5feec6a64d8813f819abbd755a",
+    "source": "https://opengameart.org/content/mechanical-sounds (clank1.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_light_clunk",
+    "title": "Light Clunk",
+    "author": "BMacZero",
+    "file": "mech_light_clunk.ogg",
+    "durationMs": 421,
+    "category": "mechanical",
+    "sha256": "d1e3e5ff28c9ccd019f6de60cf9e074f99259d7a5e8f3975b3ade75c694ef6b0",
+    "source": "https://opengameart.org/content/mechanical-sounds (lightclunk1.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_rattle",
+    "title": "Rattle",
+    "author": "BMacZero",
+    "file": "mech_rattle.ogg",
+    "durationMs": 827,
+    "category": "mechanical",
+    "sha256": "5f5d25448b028283c60c2cf162c583b658b80f97fae78a2c206052ee5140c940",
+    "source": "https://opengameart.org/content/mechanical-sounds (rattle1.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_squeaky_lever",
+    "title": "Squeaky Lever",
+    "author": "BMacZero",
+    "file": "mech_squeaky_lever.ogg",
+    "durationMs": 456,
+    "category": "mechanical",
+    "sha256": "81bcb32e685edc364a99712af40dcea9a0ca2b62b86fa2edcf05c365fdb19104",
+    "source": "https://opengameart.org/content/mechanical-sounds (squeakyclick1.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_typewriter",
+    "title": "Typewriter Key",
+    "author": "BMacZero",
+    "file": "mech_typewriter.ogg",
+    "durationMs": 166,
+    "category": "mechanical",
+    "sha256": "69ca0743be51469301b7114c82d6328bc3f5d310827c5998ffa602887b0d3780",
+    "source": "https://opengameart.org/content/mechanical-sounds (typewriter.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_clock_wind",
+    "title": "Clock Winding",
+    "author": "BMacZero",
+    "file": "mech_clock_wind.ogg",
+    "durationMs": 1048,
+    "category": "mechanical",
+    "sha256": "b9013bfabbb3de86326abaa8c20eceefdbc6b08821d49d18cf02e5b1ebc33d19",
+    "source": "https://opengameart.org/content/clock-wind-sounds (multiwind1.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_clock_tick",
+    "title": "Clock Ticking",
+    "author": "BMacZero",
+    "file": "mech_clock_tick.ogg",
+    "durationMs": 1273,
+    "category": "mechanical",
+    "sha256": "4c3a8e38a94d61394c73bd6ff258d1bcc28fda171d2390093ac21108d2502a16",
+    "source": "https://opengameart.org/content/clock-wind-sounds (tickloop-amp.wav; CC0 1.0, by BMacZero; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_relay_clicks",
+    "title": "Relay Clicks",
+    "author": "qubodup",
+    "file": "mech_relay_clicks.ogg",
+    "durationMs": 1247,
+    "category": "mechanical",
+    "sha256": "619cf78a2c62db14fc85f20c45bb4d6e6c08a7de4cfdf67efa074b8045571981",
+    "source": "https://opengameart.org/content/7-mechanical-clicks-and-buzzes (mechanical_clicks-03.flac; CC0 1.0, by qubodup; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_switch_clicks",
+    "title": "Switch Clicks",
+    "author": "qubodup",
+    "file": "mech_switch_clicks.ogg",
+    "durationMs": 683,
+    "category": "mechanical",
+    "sha256": "7e60da9a6983a777cd0a34fcb93f706c05c5f67352485ced42c0303f1348ea4d",
+    "source": "https://opengameart.org/content/7-mechanical-clicks-and-buzzes (mechanical_clicks-01.flac; CC0 1.0, by qubodup; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_mech_button",
+    "title": "Mechanical Button",
+    "author": "qubodup",
+    "file": "mech_mech_button.ogg",
+    "durationMs": 441,
+    "category": "mechanical",
+    "sha256": "1eea6372d7bf27b1a73e161bc1576eb34746e97edd3c8875ffd782c3968fbd9e",
+    "source": "https://opengameart.org/content/7-mechanical-clicks-and-buzzes (mechanical_button-01.flac; CC0 1.0, by qubodup; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_buzzer",
+    "title": "Buzzer",
+    "author": "qubodup",
+    "file": "mech_buzzer.ogg",
+    "durationMs": 285,
+    "category": "mechanical",
+    "sha256": "c878254df8f8f968ba1f58f25ccf80cd505ad28a413824dd3cced66798ee2a7a",
+    "source": "https://opengameart.org/content/7-mechanical-clicks-and-buzzes (buzzerr-01.flac; CC0 1.0, by qubodup; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_hydraulic_door",
+    "title": "Hydraulic Door",
+    "author": "Kenney",
+    "file": "mech_hydraulic_door.ogg",
+    "durationMs": 581,
+    "category": "mechanical",
+    "sha256": "512f7fc373c43cfe5ac00d94b996453433606cb19b5b3b949192ea631abe38eb",
+    "source": "https://opengameart.org/content/sci-fi-sounds (doorOpen_000.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_metal_impact",
+    "title": "Metal Impact",
+    "author": "Kenney",
+    "file": "mech_metal_impact.ogg",
+    "durationMs": 826,
+    "category": "mechanical",
+    "sha256": "db6c1b1da9ce5c971781b716e6652bf1f2070a1448b777f99ffd9463e36a990e",
+    "source": "https://opengameart.org/content/sci-fi-sounds (impactMetal_003.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_mech_engine_hum",
+    "title": "Engine Hum",
+    "author": "Kenney",
+    "file": "mech_engine_hum.ogg",
+    "durationMs": 5050,
+    "category": "mechanical",
+    "sha256": "0ed6fcff77695b93d55a660cc20ef5c1b3a02655b45abf1b7a79065fa4affad0",
+    "source": "https://opengameart.org/content/sci-fi-sounds (engineCircular_000.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_game_over",
+    "title": "Game Over",
+    "author": "Kenney",
+    "file": "game_game_over.ogg",
+    "durationMs": 1428,
+    "category": "game",
+    "sha256": "ddc52a5e48688d92d099c61830d84330e9675de01274586522d6cb7c9446943a",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (game_over.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_level_up",
+    "title": "Level Up",
+    "author": "Kenney",
+    "file": "game_level_up.ogg",
+    "durationMs": 861,
+    "category": "game",
+    "sha256": "ba18261b42778bed1809dbfcc68534ecc5005059259230ba61d884b9e5558825",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (level_up.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_mission_completed",
+    "title": "Mission Completed",
+    "author": "Kenney",
+    "file": "game_mission_completed.ogg",
+    "durationMs": 1312,
+    "category": "game",
+    "sha256": "30713fe2ea8228a6c971931d4f0028a6c2e362dcec505b5b1936d4ed42d41f61",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (mission_completed.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_mission_failed",
+    "title": "Mission Failed",
+    "author": "Kenney",
+    "file": "game_mission_failed.ogg",
+    "durationMs": 1157,
+    "category": "game",
+    "sha256": "5db1590d95d2bd3684a4ee01f3426bf89077e44dd6c261a0adbe6f9794e00316",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (mission_failed.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_you_win",
+    "title": "You Win",
+    "author": "Kenney",
+    "file": "game_you_win.ogg",
+    "durationMs": 1057,
+    "category": "game",
+    "sha256": "3f58ae7a757a166f4b1fcff423f3f1cbb2b90318bb8bf492e342fe5c79029d90",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (you_win.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_you_lose",
+    "title": "You Lose",
+    "author": "Kenney",
+    "file": "game_you_lose.ogg",
+    "durationMs": 1419,
+    "category": "game",
+    "sha256": "d6b51e563e7a69417287f51e1dc6532fe9bb2b8eb1fbb62b8d8fe6acb5be91f3",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (you_lose.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_power_up",
+    "title": "Power Up",
+    "author": "Kenney",
+    "file": "game_power_up.ogg",
+    "durationMs": 847,
+    "category": "game",
+    "sha256": "2ed090b4e97e619853239914dc5fe06eab52df74079de8fc4a48d06053f1b824",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (power_up.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_ready",
+    "title": "Ready",
+    "author": "Kenney",
+    "file": "game_ready.ogg",
+    "durationMs": 740,
+    "category": "game",
+    "sha256": "b36e97e95d680bb0ae0a8ff53d2304a59dfc8c61c78cb9545e5fb3a3f3ff268e",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (ready.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_go",
+    "title": "Go",
+    "author": "Kenney",
+    "file": "game_go.ogg",
+    "durationMs": 703,
+    "category": "game",
+    "sha256": "6d589582b88a59a266dea153e3d67182eea911ccf0dfeffde21d2bd7243772d7",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (go.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_time_over",
+    "title": "Time Over",
+    "author": "Kenney",
+    "file": "game_time_over.ogg",
+    "durationMs": 1002,
+    "category": "game",
+    "sha256": "939ae1c9985cb8743c96ada5d7931caa14d14d21d6622c3c67de408c22fcc36a",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (time_over.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_fire_in_the_hole",
+    "title": "Fire in the Hole",
+    "author": "Kenney",
+    "file": "game_fire_in_the_hole.ogg",
+    "durationMs": 1430,
+    "category": "game",
+    "sha256": "765777f395fca82aa0a1d0b449cb28c3aa5f9d3f27bf5f7395424e66293dbf97",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (war_fire_in_the_hole.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_go_go_go",
+    "title": "Go Go Go",
+    "author": "Kenney",
+    "file": "game_go_go_go.ogg",
+    "durationMs": 1034,
+    "category": "game",
+    "sha256": "3cc816078a3e11c005a174274925b30a3bdbf8d9f9fe1d2fce6b72c6cc902318",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (war_go_go_go.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_target_destroyed",
+    "title": "Target Destroyed",
+    "author": "Kenney",
+    "file": "game_target_destroyed.ogg",
+    "durationMs": 1391,
+    "category": "game",
+    "sha256": "dc517d6eb22c574c03760342078fe0c36c454ca87a7adfca57e4c8f047ada02f",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (war_target_destroyed.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_target_engaged",
+    "title": "Target Engaged",
+    "author": "Kenney",
+    "file": "game_target_engaged.ogg",
+    "durationMs": 1170,
+    "category": "game",
+    "sha256": "e0b6a80eb9c3a7e5e2f13816ac036d22cd0dfb0223be1b7549215fe3f8c76a62",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (war_target_engaged.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_cover_me",
+    "title": "Cover Me",
+    "author": "Kenney",
+    "file": "game_cover_me.ogg",
+    "durationMs": 655,
+    "category": "game",
+    "sha256": "1e17503f61a910af12558536ede55bff0f657a1d954d50c7e00f1bb89a6e8265",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (war_cover_me.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_reloading",
+    "title": "Reloading",
+    "author": "Kenney",
+    "file": "game_reloading.ogg",
+    "durationMs": 971,
+    "category": "game",
+    "sha256": "95091c815f898d59037171179385d10276beff7e4a0dcd507ab5b562a66393f5",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (war_reloading.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_call_for_backup",
+    "title": "Call for Backup",
+    "author": "Kenney",
+    "file": "game_call_for_backup.ogg",
+    "durationMs": 1082,
+    "category": "game",
+    "sha256": "8c052f6ebeb5049d5615f71da584fc70c81ef5a9680247c51970a361e8eaceaf",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (war_call_for_backup.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_look_out",
+    "title": "Look Out",
+    "author": "Kenney",
+    "file": "game_look_out.ogg",
+    "durationMs": 660,
+    "category": "game",
+    "sha256": "05fb52c802d31c15128e0461dfeeb282dd267d9c9c4fd1916abc7f1ae0814834",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (war_look_out.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_congratulations",
+    "title": "Congratulations",
+    "author": "Kenney",
+    "file": "game_congratulations.ogg",
+    "durationMs": 1346,
+    "category": "game",
+    "sha256": "756b6790c614a3c783ac79087e43b3f92a0c2b52318f55fe015c84de41a01139",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (congratulations.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_new_highscore",
+    "title": "New Highscore",
+    "author": "Kenney",
+    "file": "game_new_highscore.ogg",
+    "durationMs": 1185,
+    "category": "game",
+    "sha256": "1a4b998203b09e14042c4967429d6e44dbe51944fb52f4ee3612f794d89227b4",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (new_highscore.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_objective_achieved",
+    "title": "Objective Achieved",
+    "author": "Kenney",
+    "file": "game_objective_achieved.ogg",
+    "durationMs": 1301,
+    "category": "game",
+    "sha256": "105c25fb162d3541026d2d484d37437421e3cfbc867add3542f253796c08e382",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (objective_achieved.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_hurry_up",
+    "title": "Hurry Up",
+    "author": "Kenney",
+    "file": "game_hurry_up.ogg",
+    "durationMs": 776,
+    "category": "game",
+    "sha256": "92c0ae2a596e09ee9267b4a2799dd3662401fba54c01d809d18b271ff9b12ca8",
+    "source": "https://opengameart.org/content/voiceover-pack-40-lines (hurry_up.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_fight",
+    "title": "Fight!",
+    "author": "Kenney",
+    "file": "game_fight.ogg",
+    "durationMs": 980,
+    "category": "game",
+    "sha256": "9380c627ec1c5ea831893e54de046c30c794b06b27e77eea887868c40373e87e",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (fight.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_begin",
+    "title": "Begin",
+    "author": "Kenney",
+    "file": "game_begin.ogg",
+    "durationMs": 1272,
+    "category": "game",
+    "sha256": "50b21e1d7a193b5d20d5d5b4a8764054b66f6c34386db5db65cf319ee5b081a5",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (begin.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_prepare_yourself",
+    "title": "Prepare Yourself",
+    "author": "Kenney",
+    "file": "game_prepare_yourself.ogg",
+    "durationMs": 1741,
+    "category": "game",
+    "sha256": "9c1f5b883033ef10309aaf238134917970e5dd8cb43f750fe865adbbd6ad7719",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (prepare_yourself.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_choose_your_character",
+    "title": "Choose Your Character",
+    "author": "Kenney",
+    "file": "game_choose_your_character.ogg",
+    "durationMs": 2126,
+    "category": "game",
+    "sha256": "0c861f538e8d81e10a93c34cd56bcbe4694e778bef07b2d4eaec6da47d49c9a3",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (choose_your_character.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_flawless_victory",
+    "title": "Flawless Victory",
+    "author": "Kenney",
+    "file": "game_flawless_victory.ogg",
+    "durationMs": 1918,
+    "category": "game",
+    "sha256": "a9afe0cea3100187e2472f0bc1a2154826da559362122aa5af6c2b24b9ebc532",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (flawless_victory.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_combo_breaker",
+    "title": "Combo Breaker",
+    "author": "Kenney",
+    "file": "game_combo_breaker.ogg",
+    "durationMs": 1641,
+    "category": "game",
+    "sha256": "314aff5eab908d2fdb5969cb85cd6bb1feeeedfb9f8eb38bc0f04e6c4beba914",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (combo_breaker.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_multi_kill",
+    "title": "Multi Kill",
+    "author": "Kenney",
+    "file": "game_multi_kill.ogg",
+    "durationMs": 1472,
+    "category": "game",
+    "sha256": "4b4a0041a38d3148792dd95bf6c66e618e93a7f2ad299e1315229aba6c945138",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (multi_kill.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_sudden_death",
+    "title": "Sudden Death",
+    "author": "Kenney",
+    "file": "game_sudden_death.ogg",
+    "durationMs": 1488,
+    "category": "game",
+    "sha256": "450ef922d0740998b121e8a638d15420f93b0cabf71d0ecbcba56787541a97a8",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (sudden_death.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_final_round",
+    "title": "Final Round",
+    "author": "Kenney",
+    "file": "game_final_round.ogg",
+    "durationMs": 1741,
+    "category": "game",
+    "sha256": "69144ba295fa9a0aae24dbfa376bff344d6b2896dbe7fd9774e371a968ad7f34",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (final_round.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_round_1",
+    "title": "Round One",
+    "author": "Kenney",
+    "file": "game_round_1.ogg",
+    "durationMs": 1403,
+    "category": "game",
+    "sha256": "ee4829a113d3c987e218f23707a61ed53dde8b522391b062f409a67119f7a750",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (round_1.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_winner",
+    "title": "Winner",
+    "author": "Kenney",
+    "file": "game_winner.ogg",
+    "durationMs": 1472,
+    "category": "game",
+    "sha256": "df4fb9708a4252a9c4ff0aef6e809b86ec62ef3e3732bc2d3c5d4a828bc72929",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (winner.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_deathmatch",
+    "title": "Deathmatch",
+    "author": "Kenney",
+    "file": "game_deathmatch.ogg",
+    "durationMs": 1203,
+    "category": "game",
+    "sha256": "a97367c4525cb35b1588645099c8226f3a97a26f573dc281e98fd1fdbcb1a245",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (deathmatch.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_player_1",
+    "title": "Player One",
+    "author": "Kenney",
+    "file": "game_player_1.ogg",
+    "durationMs": 1388,
+    "category": "game",
+    "sha256": "c1ad6d195346ff7972b797fa2d55a2ddd7e580b3a106ffee19720b4697dc6237",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (player_1.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
+  },
+  {
+    "id": "builtin_game_arcade_mode",
+    "title": "Arcade Mode",
+    "author": "Kenney",
+    "file": "game_arcade_mode.ogg",
+    "durationMs": 1680,
+    "category": "game",
+    "sha256": "a3fdf28e50d3b241add7e977b629a170cfa3e2146a2f7277de51ef58fc1bc501",
+    "source": "https://opengameart.org/content/voiceover-pack-fighter-40-taunts (arcade_mode.ogg; CC0 1.0, by Kenney; loudness-normalized, mono Ogg Vorbis)"
   }
 ]

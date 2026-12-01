@@ -22,3 +22,27 @@ class BootScriptTest {
         assertTrue(BootScript.text.indexOf("sys.boot_completed") < BootScript.text.indexOf("-gt 2"))
     }
 }
+
+class BootScriptShellTest {
+    private val sh = listOf("/bin/sh", "/usr/bin/dash", "/bin/bash").firstOrNull { java.io.File(it).canExecute() }
+
+    @Test
+    fun parsesAsAShellScript() {
+        if (sh == null) return
+        val f = java.io.File.createTempFile("bootscript", ".sh").apply { writeText(BootScript.text); deleteOnExit() }
+        val p = ProcessBuilder(sh, "-n", f.absolutePath).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readText()
+        org.junit.Assert.assertEquals("sh -n: $out", 0, p.waitFor())
+    }
+
+    @Test
+    fun mountsEveryKnownTargetAndLogsToTheStudioLog() {
+        BootScript.TARGETS.forEach { assertTrue(it, BootScript.text.contains(it)) }
+        assertTrue(BootScript.text.contains("L=\$D/logs/studio.log"))
+        assertTrue(BootScript.text.contains("/sys/fs/pstore"))
+        assertTrue(BootScript.text.contains("boot script v${BootScript.VERSION}"))
+        assertFalse(BootScript.text.contains('§'))
+        // libsu-style `exit` is fine here: this runs as its own process, never in the app's shell.
+        assertTrue(BootScript.text.contains("\$D/active/bootanimation.zip"))
+    }
+}

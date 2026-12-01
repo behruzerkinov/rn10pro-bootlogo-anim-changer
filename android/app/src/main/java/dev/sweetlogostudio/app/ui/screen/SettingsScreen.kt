@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Restore
@@ -51,6 +52,7 @@ fun SettingsScreen(
     onBlurEffects: (Boolean) -> Unit,
     onOpenBackupRestore: () -> Unit,
     onOpenCredits: () -> Unit,
+    onOpenDebug: () -> Unit = {},
     onCheckForUpdates: () -> Unit = {},
     onStartDownload: (ReleaseCatalogItem) -> Unit = {},
     onInstallUpdate: (File) -> Unit = {},
@@ -89,6 +91,14 @@ fun SettingsScreen(
                 icon = Icons.Rounded.Restore,
                 title = "Backup & Restore",
                 onClick = onOpenBackupRestore,
+                trailing = { ChevronTrailing() },
+            )
+            RowSeparator()
+            SettingsRow(
+                icon = Icons.Rounded.BugReport,
+                title = "Debug & Logs",
+                subtitle = "Timestamped log, diagnostics, debug bundle",
+                onClick = onOpenDebug,
                 trailing = { ChevronTrailing() },
             )
         }

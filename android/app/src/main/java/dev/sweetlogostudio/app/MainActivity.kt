@@ -99,6 +99,7 @@ import dev.sweetlogostudio.app.ui.theme.SurfaceMode
 import dev.sweetlogostudio.app.ui.component.StudioTopBar
 import dev.sweetlogostudio.app.ui.screen.BackupRestoreScreen
 import dev.sweetlogostudio.app.ui.screen.CreditsScreen
+import dev.sweetlogostudio.app.ui.screen.DebugScreen
 import dev.sweetlogostudio.app.ui.screen.HomeScreen
 import dev.sweetlogostudio.app.ui.screen.SettingsScreen
 import dev.sweetlogostudio.app.ui.screen.library.CompareScreen
@@ -514,6 +515,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                                 nowPlayingVisible = true
                                             },
                                             onSetAsBootSound = viewModel::applyBootSound,
+                                            onTurnOffBootSound = viewModel::turnOffBootSound,
                                             onDeleteSound = viewModel::deleteSound,
                                             onImportAudio = ::pickSound,
                                         )
@@ -525,6 +527,7 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                                             onBlurEffects = viewModel::setBlurEffects,
                                             onOpenBackupRestore = { nav = nav.push(Route.BackupRestore) },
                                             onOpenCredits = { nav = nav.push(Route.Credits) },
+                                            onOpenDebug = { nav = nav.push(Route.Debug) },
                                             onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
                                             onStartDownload = viewModel::startUpdateDownload,
                                             onInstallUpdate = viewModel::installUpdate,
@@ -565,6 +568,25 @@ private fun SweetLogoAppRoot(viewModel: MainViewModel) {
                             )
 
                             Route.Credits -> CreditsScreen(onBack = { nav = nav.pop() })
+
+                            Route.Debug -> {
+                                val logLines by viewModel.logLines.collectAsStateWithLifecycle()
+                                val diagnostics by viewModel.diagnostics.collectAsStateWithLifecycle()
+                                val debugBusy by viewModel.debugBusy.collectAsStateWithLifecycle()
+                                val verbose by viewModel.verboseLogging.collectAsStateWithLifecycle()
+                                DebugScreen(
+                                    logLines = logLines,
+                                    diagnostics = diagnostics,
+                                    busy = debugBusy,
+                                    verbose = verbose,
+                                    onBack = { nav = nav.pop() },
+                                    onRunDiagnostics = viewModel::runDiagnostics,
+                                    onExportBundle = viewModel::exportDebugBundle,
+                                    onClearLog = viewModel::clearStudioLog,
+                                    onVerbose = viewModel::setVerboseLogging,
+                                    onCopied = { label -> viewModel.showPill("$label copied") },
+                                )
+                            }
 
                             Route.BackupRestore -> BackupRestoreScreen(
                                 deviceInfo = uiState.deviceInfo,

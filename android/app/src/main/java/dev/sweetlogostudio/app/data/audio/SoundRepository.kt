@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import dev.sweetlogostudio.app.core.codec.BootAudioEncoder
+import dev.sweetlogostudio.app.core.log.StudioLog
 import dev.sweetlogostudio.app.core.root.RootEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,13 +118,20 @@ class SoundRepository(
         runCatching {
             val sound = _sounds.value.firstOrNull { it.id == soundId }
                 ?: throw IllegalArgumentException("Sound $soundId not found")
+            val file = sound.file?.takeIf { it.exists() } ?: error("The file for ${sound.title} is missing")
+            StudioLog.i("sound", "setting boot sound: ${sound.title} (${sound.id}, ${file.name}, ${sound.fileSize / 1024} KB)")
+            try {
+                // The boot animation only plays 16-bit PCM WAV, so every format is converted first.
+                val wav = BootAudioEncoder.encode(file)
+                rootEngine.setBootSound(wav.bytes, sound.id)
+            } catch (e: Exception) {
+                StudioLog.e("sound", "boot sound ${sound.id} failed", e)
+                throw e
+            }
 
             _activeSoundId.value = soundId
             _sounds.value = _sounds.value.map { it.copy(isActive = it.id == soundId) }
             saveManifest()
-
-            // Deploy sound to active boot audio location via RootEngine / Demo
-            applyBootSoundToSystem(sound)
         }
     }
 
@@ -131,10 +140,11 @@ class SoundRepository(
      */
     suspend fun clearActiveSound(): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
+            rootEngine.setBootSound(null, "")
             _activeSoundId.value = null
             _sounds.value = _sounds.value.map { it.copy(isActive = false) }
             saveManifest()
-        }
+        }.onFailure { StudioLog.e("sound", "turning the boot sound off failed", it) }
     }
 
     /**
@@ -150,23 +160,13 @@ class SoundRepository(
             sound.file?.delete()
 
             if (_activeSoundId.value == soundId) {
+                rootEngine.setBootSound(null, "")
                 _activeSoundId.value = null
             }
 
             _sounds.value = _sounds.value.filter { it.id != soundId }
             saveManifest()
         }
-    }
-
-    private suspend fun applyBootSoundToSystem(sound: SoundItem) {
-        val soundFile = sound.file ?: return
-        if (!soundFile.exists()) return
-
-        // Only stages a copy; nothing on the system plays it yet.
-        val stageDir = File(context.filesDir, "stage_audio")
-        stageDir.mkdirs()
-        val stageTarget = File(stageDir, "bootaudio.wav")
-        soundFile.copyTo(stageTarget, overwrite = true)
     }
 
     private fun queryDisplayName(uri: Uri): String? {
@@ -267,6 +267,7 @@ class SoundRepository(
                 fileSize = file.length(),
                 isBuiltIn = true,
                 isActive = bundled.id == savedActiveId,
+                category = bundled.category,
                 localPath = file.absolutePath,
                 createdAt = 0L,
                 waveformPeaks = generateSimulatedWaveform(bundled.id, bundled.durationMs),
